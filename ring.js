@@ -15,7 +15,7 @@
 
   function play(slot) {
     if (context?.state !== 'running') return;
-    (TUNES[slot - 1] || TUNES[0]).forEach((note, i) => {
+    TUNES[(slot - 1) % TUNES.length].forEach((note, i) => {
       if (!note) return;
       const tone = context.createOscillator(), gain = context.createGain();
       const t = context.currentTime + i * .28;

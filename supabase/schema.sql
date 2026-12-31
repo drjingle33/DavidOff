@@ -1,7 +1,7 @@
 -- Projet DavidOff : exécuter dans le SQL Editor du projet choisi.
 create table if not exists public.davidoff_contacts (
  owner_id uuid not null references auth.users(id) on delete cascade,
- slot smallint not null check(slot between 1 and 4),
+ slot smallint not null check(slot >= 1),
  name text not null check(char_length(name) between 1 and 60),
  phone text not null default '' check(char_length(phone)<=40),
  photo_path text,

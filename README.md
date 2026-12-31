@@ -87,3 +87,20 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.11.0 — affichage
 - Réglages > Affichage : taille des proches et tuiles visibles (par appareil).
+
+## V1.12.0 — ajout de contacts, enregistrement
+- Exécuter une fois supabase/mise-a-jour-1.12.sql dans le SQL Editor.
+- Réglages > Mes proches : « Ajouter un contact » (12 au maximum) et « Supprimer ».
+- Un enregistrement lancé pendant une synchronisation n'est plus abandonné.
+- Les modifications faites hors connexion partent dès le retour de la connexion ou à la réouverture.
+
+## V1.12.1 — liens YouTube
+- Liens acceptés sans « https:// » ou avec du texte autour.
+
+## V1.13.0 — YouTube Music
+- Tuile « YouTube Music » sur l’accueil (masquable dans Réglages > Affichage).
+
+## V1.14.0 — anniversaires et fonds des tuiles
+- Exécuter une fois supabase/mise-a-jour-1.14.sql.
+- Date d’anniversaire dans Réglages > Mes proches ; tuile « Anniversaires » sur l’accueil.
+- Réglages > Fond des tuiles : une image par tuile.
