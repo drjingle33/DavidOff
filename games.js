@@ -1,6 +1,8 @@
 'use strict';
 // Jeux : pour en ajouter un, écrire sa fonction puis une ligne dans GAMES.
 const GAMES = [
+  { icon: '💎', name: 'Bijoux', start: () => jewelsGame('', 'Bijoux') },
+  { icon: '💠', name: 'Bijoux calmes', start: () => jewelsGame('#calme', 'Bijoux calmes') },
   { icon: '🍓', name: 'Fruits', start: fruitsGame },
   { icon: '🐱', name: 'Paires', start: pairsGame }
 ];
@@ -15,6 +17,13 @@ $('games').onclick = () => {
   }
   $('content').append(menu);
 };
+
+function jewelsGame(mode, name) {
+  const frame = el('iframe'); frame.className = 'gameframe'; frame.title = name;
+  frame.src = './games/bijoux/index.html' + mode;
+  $('content').append(frame);
+  document.body.classList.add('playing');
+}
 
 function pairsGame() {
   title('Jeu des paires');

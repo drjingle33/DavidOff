@@ -1,5 +1,5 @@
 'use strict';
-// Curseurs sur le côté. Ils règlent le son de l'application, pas les boutons de la tablette.
+// Curseur du son à côté du titre, micro sur le côté pendant l’appel. Ils règlent le son de l'application, pas les boutons de la tablette.
 (() => {
   const read = (key, def) => { try { const v = localStorage.getItem(key); return v === null ? def : Number(v); } catch { return def; } };
   const write = (key, v) => { try { localStorage.setItem(key, v); } catch {} };
@@ -22,7 +22,7 @@
   function apply() {
     if (!canVolume) return;
     document.querySelectorAll('audio,video').forEach(m => { m.volume = volume / 100; });
-    document.querySelectorAll('iframe').forEach(youtube);
+    document.querySelectorAll('iframe[src*="youtube"]').forEach(youtube);
   }
 
   const side = el('div'); side.id = 'sound';
@@ -30,15 +30,14 @@
     micLevel = v; write('davidoff-mic', v); if (gain) gain.gain.value = v / 100;
   });
   mic.hidden = true;
-  if (canVolume) side.append(slider('🔊', 'Volume du son', 100, volume, v => { volume = v; write('davidoff-volume', v); apply(); }));
+  if (canVolume) $('headSound').append(slider('🔊', 'Volume du son', 100, volume, v => { volume = v; write('davidoff-volume', v); apply(); }));
   side.append(mic);
   document.body.append(side);
-  document.body.classList.toggle('has-sound', canVolume);
 
   // Applique le niveau aux lecteurs ajoutés ensuite.
   document.addEventListener('play', apply, true);
   document.addEventListener('load', e => {
-    if (e.target.tagName === 'IFRAME' && canVolume) [500, 1500, 3000].forEach(ms => setTimeout(() => youtube(e.target), ms));
+    if (e.target.tagName === 'IFRAME' && e.target.src.includes('youtube') && canVolume) [500, 1500, 3000].forEach(ms => setTimeout(() => youtube(e.target), ms));
   }, true);
 
   // Gros boutons - et + pour la page d'un proche et l'appel.
@@ -49,7 +48,7 @@
     const refresh = () => { text.textContent = 'Volume ' + volume + ' %'; };
     const change = step => {
       volume = Math.min(100, Math.max(0, volume + step)); write('davidoff-volume', volume);
-      const range = side.querySelector('[aria-label="Volume du son"]'); if (range) range.value = volume;
+      const range = document.querySelector('[aria-label="Volume du son"]'); if (range) range.value = volume;
       apply(); document.querySelectorAll('.volume p').forEach(p => { p.textContent = 'Volume ' + volume + ' %'; });
     };
     refresh();

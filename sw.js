@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'davidoff-1.9.0';
+const CACHE = 'davidoff-1.10.0';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,9 @@ const SHELL = [
   './app.js',
   './video.js',
   './games.js',
+  './games/bijoux/index.html',
+  './games/bijoux/style.css',
+  './games/bijoux/game.js',
   './sound.js',
   './contact.js',
   './ring.js',
@@ -57,7 +60,7 @@ self.addEventListener('fetch', (event) => {
         const networkResponse = await fetch(request, { cache: 'no-store' });
         if (networkResponse.ok) return networkResponse;
       } catch (_) {}
-      return (await caches.match('./index.html')) || Response.error();
+      return (await caches.match(request)) || (await caches.match('./index.html')) || Response.error();
     })());
     return;
   }

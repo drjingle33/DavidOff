@@ -80,3 +80,7 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.9.0 — sonneries
 - Réglages > Appel vidéo : « Cet appareil est… » et écoute des sonneries (une par proche).
+
+## V1.10.0 — Bijoux et curseur du son
+- Jeux « Bijoux » (niveaux, reprise automatique) et « Bijoux calmes », adaptés de Jewelsback (MIT).
+- Curseur du son horizontal à côté du titre.
