@@ -1,2 +1,67 @@
 'use strict';
-const CACHE='davidoff-1.1.1';const SHELL=['./','./index.html','./style.css','./app.js','./updater.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));self.addEventListener('activate',e=>e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith('davidoff-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||!u.pathname.startsWith(new URL(self.registration.scope).pathname))return;if(r.mode==='navigate'){e.respondWith((async()=>{try{const n=await fetch(r);if(n.ok)return n}catch{}return (await caches.match('./index.html'))||Response.error()})());return}e.respondWith((async()=>{const cached=await caches.match(r);if(cached)return cached;try{return await fetch(r)}catch{return Response.error()}})())});
+const CACHE = 'davidoff-1.1.2';
+const SHELL = [
+  './',
+  './index.html',
+  './style.css',
+  './app.js',
+  './updater.js',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Force a network revalidation so a new service worker cannot cache old app files.
+    const requests = SHELL.map((url) => new Request(url, { cache: 'reload' }));
+    await cache.addAll(requests);
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys.filter((key) => key.startsWith('davidoff-') && key !== CACHE)
+        .map((key) => caches.delete(key))
+    );
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  const scopePath = new URL(self.registration.scope).pathname;
+
+  if (request.method !== 'GET' ||
+      url.origin !== self.location.origin ||
+      !url.pathname.startsWith(scopePath)) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const networkResponse = await fetch(request, { cache: 'no-store' });
+        if (networkResponse.ok) return networkResponse;
+      } catch (_) {}
+      return (await caches.match('./index.html')) || Response.error();
+    })());
+    return;
+  }
+
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    try {
+      return await fetch(request);
+    } catch (_) {
+      return Response.error();
+    }
+  })());
+});

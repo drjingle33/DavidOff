@@ -1,3 +1,107 @@
 'use strict';
-window.DavidUpdate={};
-(()=>{let reg,waiting;const status=t=>{const el=document.getElementById('updateStatus');if(el)el.textContent=t};function found(w){if(!navigator.serviceWorker.controller)return;waiting=w;window.DavidUpdate.ready=()=>found(w);const b=document.getElementById('installUpdate');if(b)b.hidden=false;status('Nouvelle version disponible.');}function watch(){if(reg.waiting)found(reg.waiting);reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')found(w)})})}async function check(){if(!reg){status('Service Worker indisponible.');return}if(!navigator.onLine){status('Pas de connexion Internet.');return}try{await reg.update();if(reg.waiting)found(reg.waiting);else if(!reg.installing)status('Vérification terminée : aucune nouvelle version détectée.')}catch{status('Vérification impossible. Réessayez plus tard.')}}function install(){if(!waiting){status('Aucune mise à jour en attente.');return}waiting.postMessage({type:'SKIP_WAITING'})}window.DavidUpdate={check,install};if(!('serviceWorker'in navigator))return;let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloading){reloading=true;location.reload()}});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{reg=r;watch();check();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});setInterval(()=>{if(document.visibilityState==='visible')check()},3600000)}).catch(()=>status('Service Worker indisponible.'));})();
+window.DavidUpdate = (() => {
+  let registration = null;
+  let waitingWorker = null;
+  let reloading = false;
+
+  const status = (message) => {
+    const element = document.getElementById('updateStatus');
+    if (element) element.textContent = message;
+  };
+
+  const showInstall = (worker) => {
+    if (!worker || !navigator.serviceWorker.controller) return;
+    waitingWorker = worker;
+    const button = document.getElementById('installUpdate');
+    if (button) button.hidden = false;
+    status('Nouvelle version disponible. Cliquez sur « Installer ».');
+  };
+
+  const watchRegistration = (reg) => {
+    if (reg.waiting) showInstall(reg.waiting);
+
+    reg.addEventListener('updatefound', () => {
+      const worker = reg.installing;
+      if (!worker) return;
+      status('Téléchargement de la mise à jour…');
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed') {
+          if (navigator.serviceWorker.controller) {
+            showInstall(worker);
+          } else {
+            status('Application installée. Rechargez la page pour terminer.');
+          }
+        } else if (worker.state === 'redundant') {
+          status('La mise à jour a échoué. Réessayez.');
+        }
+      });
+    });
+  };
+
+  async function check() {
+    if (!('serviceWorker' in navigator)) {
+      status('Mises à jour automatiques non prises en charge par ce navigateur.');
+      return;
+    }
+    if (!registration) {
+      status('Service de mise à jour en cours de démarrage…');
+      return;
+    }
+    if (!navigator.onLine) {
+      status('Connexion Internet nécessaire pour rechercher une mise à jour.');
+      return;
+    }
+    try {
+      await registration.update();
+      if (registration.waiting) {
+        showInstall(registration.waiting);
+      } else if (registration.installing) {
+        status('Une mise à jour est en cours de téléchargement…');
+      } else {
+        status('Application à jour.');
+      }
+    } catch (error) {
+      status('Vérification impossible. Vérifiez la connexion puis réessayez.');
+    }
+  }
+
+  function install() {
+    if (!waitingWorker) {
+      status('Aucune mise à jour prête à installer.');
+      return;
+    }
+    status('Installation de la mise à jour…');
+    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
+
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        registration = reg;
+        watchRegistration(reg);
+        check();
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') check();
+        });
+
+        window.addEventListener('pageshow', (event) => {
+          if (event.persisted) check();
+        });
+
+        window.addEventListener('online', check);
+        window.setInterval(() => {
+          if (document.visibilityState === 'visible') check();
+        }, 60 * 60 * 1000);
+      })
+      .catch(() => status('Service de mise à jour indisponible. Ouvrez l’application en HTTPS.'));
+  }
+
+  return { check, install };
+})();
