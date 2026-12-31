@@ -1,10 +1,11 @@
 'use strict';
-const CACHE = 'davidoff-1.4.0';
+const CACHE = 'davidoff-1.5.0';
 const SHELL = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './video.js',
   './updater.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

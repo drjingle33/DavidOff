@@ -289,8 +289,11 @@ async function session() {
 // --- Réglages accompagnant ---
 function settings() {
   stopCamera();
+  // Les blocs restent ouverts quand les réglages sont réaffichés (connexion, récupération…).
+  const opened = [...$('content').querySelectorAll('details')].map(d => d.open);
   show('settings');
   $('content').append($('settingsTemplate').content.cloneNode(true));
+  $('content').querySelectorAll('details').forEach((d, i) => { d.open = !!opened[i]; });
   const cfg = config();
   $('url').value = cfg.url;
   $('key').value = cfg.key;
@@ -342,6 +345,7 @@ function settings() {
 
   for (const c of data.contacts) {
     $('signals').append(button(`📞 ${c.name} : j’ai essayé de t’appeler`, () => sendSignal(c.slot, c.name)));
+    $('signals').append(button(`📹 ${c.name} : appel vidéo`, () => startCall(c.slot, c.name)));
   }
 
   $('greetingInput').value = data.greeting;
