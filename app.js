@@ -66,9 +66,8 @@ function render() {
       b.append(badge);
     }
     b.onclick = () => {
-      if (!c.phone) { setStatus('Numéro non configuré.'); return; }
       if (at) { data.seen[c.slot] = at; persist(); render(); }
-      location.href = 'tel:' + c.phone;
+      showContact(c);
     };
     root.append(b);
   });
@@ -77,6 +76,7 @@ function show(id) {
   $('home').hidden = id !== 'home';
   $('page').hidden = id === 'home';
   $('content').replaceChildren(); // arrête aussi la vidéo ou la musique en cours
+  document.body.classList.remove('playing', 'contact-view');
   window.scrollTo(0, 0);
 }
 
@@ -348,6 +348,8 @@ function settings() {
     $('signals').append(button(`📹 ${c.name} : appel vidéo`, () => startCall(c.slot, c.name)));
   }
 
+  initRingSettings();
+
   $('greetingInput').value = data.greeting;
   $('saveGreeting').onclick = async () => {
     const value = $('greetingInput').value.trim();
@@ -474,7 +476,7 @@ function showMedia(kind, heading) {
   items.forEach(m => {
     const b = button('', () => {
       const frame = el('iframe');
-      const query = 'autoplay=1&rel=0&playsinline=1';
+      const query = 'autoplay=1&rel=0&playsinline=1&enablejsapi=1';
       frame.src = 'https://www.youtube-nocookie.com/embed/' +
         (m.video ? `${encodeURIComponent(m.video)}?${query}` : `videoseries?list=${encodeURIComponent(m.list)}&${query}`);
       frame.title = m.title;
@@ -510,24 +512,6 @@ $('music').onclick = () => {
 };
 $('videos').onclick = () => {
   if (!showMedia('video', 'Vidéos')) $('content').append(el('p', 'Aucune vidéo pour le moment.'));
-};
-$('games').onclick = () => {
-  show('games'); title('Jeu des paires');
-  const values = ['🐱', '🐱', '🐶', '🐶', '🌳', '🌳'].sort(() => Math.random() - .5);
-  let open = [], matched = 0;
-  values.forEach(v => {
-    const b = button('❓', () => {
-      if (open.length >= 2 || b.disabled) return;
-      b.textContent = v; b.disabled = true; open.push([b, v]);
-      if (open.length === 2) {
-        if (open[0][1] === open[1][1]) {
-          open = []; matched += 2;
-          if (matched === 6) $('content').append(el('p', 'Bravo !'));
-        } else setTimeout(() => { open.forEach(([x]) => { x.textContent = '❓'; x.disabled = false; }); open = []; }, 700);
-      }
-    });
-    $('content').append(b);
-  });
 };
 $('video').onclick = () => {
   show('video'); title('Caméra locale – test');

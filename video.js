@@ -10,21 +10,26 @@
   remote.autoplay = local.autoplay = true; remote.playsInline = local.playsInline = true;
   local.muted = true; local.className = 'self';
   const photo = el('img'); photo.alt = '';
-  box.append(text, photo, remote, local, answer, hang);
+  const left = el('div'), right = el('div');
+  left.append(photo, answer, hang); right.append(text, remote, local);
+  box.append(left, right);
   document.body.append(box);
 
   const send = (type, extra) => channel?.send({ type: 'broadcast', event: 'call', payload: { type, from: me, id: call?.id, ...extra } });
-  const media = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+  const media = async () => boostMic(await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true }));
   function open(message, ringing) {
-    box.hidden = false; text.textContent = message;
-    answer.hidden = !ringing; remote.hidden = local.hidden = ringing; photo.hidden = !ringing || !photo.getAttribute('src');
+    box.hidden = false; text.textContent = message; document.body.classList.add('calling');
+    left.querySelector('.volume')?.remove(); photo.after(volumeButtons()); stopCamera();
+    answer.hidden = !ringing; remote.hidden = local.hidden = ringing; photo.hidden = !photo.getAttribute('src');
   }
   function end(notify, message) {
     if (!call) return;
+    ringStop();
     if (notify) send('bye');
     clearInterval(call.ringer); clearTimeout(call.expiry);
     call.pc?.close(); call.stream?.getTracks().forEach(t => t.stop());
     call = null; remote.srcObject = local.srcObject = null; box.hidden = true;
+    document.body.classList.remove('calling'); document.dispatchEvent(new Event('callend'));
     if (message) { setStatus(message); if ($('signalStatus')) $('signalStatus').textContent = message; }
   }
   function connect() {
@@ -43,24 +48,28 @@
     for (const x of c.ice.splice(0)) await c.pc.addIceCandidate(x);
   }
 
-  window.startCall = async (slot, name) => {
+  window.startCall = async (slot, name, fromTablet = false) => {
     if (call) return;
+    const owner = Number(deviceOwner());
+    if (owner) { slot = owner; name = 'la tablette'; fromTablet = false; }
     if (!channel) { $('signalStatus').textContent = 'Appel impossible : non connecté au compte.'; return; }
     const c = call = { id: crypto.randomUUID(), ice: [] };
+    const who = data.contacts.find(x => x.slot === slot);
+    if (who?.photo) photo.src = who.photo; else photo.removeAttribute('src');
     open(`Appel en cours… (${name})`, false);
     try {
       const stream = await media();
       if (call !== c) { stream.getTracks().forEach(t => t.stop()); return; }
       c.stream = local.srcObject = stream;
     } catch { end(false, 'Caméra ou micro refusé.'); return; }
-    send('ring', { slot });
-    c.ringer = setInterval(() => send('ring', { slot }), 3000);
+    send('ring', { slot, fromTablet });
+    c.ringer = setInterval(() => send('ring', { slot, fromTablet }), 3000);
     c.expiry = setTimeout(() => end(true, 'Pas de réponse.'), 60000);
   };
 
   async function accept() {
     const c = call;
-    answer.hidden = true;
+    answer.hidden = true; ringStop();
     try {
       const stream = await media();
       if (call !== c) { stream.getTracks().forEach(t => t.stop()); return; }
@@ -75,11 +84,15 @@
   async function receive({ payload: m }) {
     if (m.type === 'ring') {
       if (call && call.id !== m.id) return;
+      const owner = deviceOwner();
+      if (owner === 'tablette' && m.fromTablet) return;
+      if (Number(owner) && !(m.fromTablet && m.slot === Number(owner))) return;
       if (!call) {
         call = { id: m.id, peer: m.from, ice: [] };
         const who = data.contacts.find(x => x.slot === m.slot);
         if (who?.photo) photo.src = who.photo; else photo.removeAttribute('src');
-        open(`${who?.name || 'Un proche'} vous appelle`, true);
+        ringStart(m.slot);
+        open(m.fromTablet ? `Appel de la tablette pour ${who?.name || 'un proche'}` : `${who?.name || 'Un proche'} vous appelle`, true);
       }
       if (!call.stream) { clearTimeout(call.expiry); call.expiry = setTimeout(() => end(false), 8000); }
       return;

@@ -66,3 +66,17 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 - Sur votre appareil : Réglages (5 touches sur le titre) > Prévenir d'un appel sans réponse.
 - La tablette vérifie chaque minute, application ouverte sur l'accueil. Pas de sonnerie.
 - Toucher la photo lance l'appel et efface le 📞 sur cet appareil.
+
+## V1.6.0 — jeux et rotation
+- Nouveau jeu « Fruits » (aligner 3) et menu des jeux dans games.js.
+- L'application suit l'orientation portrait ou paysage.
+
+## V1.7.0 — curseurs son et micro
+- Volume de l'application sur le côté (masqué sur iPhone/iPad).
+- Niveau du micro pendant l'appel vidéo.
+
+## V1.8.0 — page d'un proche
+- Toucher un proche ouvre sa page : photo et volume (1/3), caméra et boutons d'appel (2/3).
+
+## V1.9.0 — sonneries
+- Réglages > Appel vidéo : « Cet appareil est… » et écoute des sonneries (une par proche).
