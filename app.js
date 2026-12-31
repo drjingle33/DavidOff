@@ -30,6 +30,38 @@ function persist() {
 const isDirty = () => Object.values(data.dirty).some(Boolean);
 
 // --- Affichage ---
+// Taille des proches et tuiles visibles : propres à chaque appareil.
+const displayKey = 'davidoff-display';
+const tiles = { music: '🎵 Musique', videos: '▶️ Vidéos', games: '🎮 Jeux', video: '📹 Caméra' };
+function loadDisplay() {
+  try { return { size: 'large', hidden: [], ...JSON.parse(localStorage.getItem(displayKey)) }; }
+  catch { return { size: 'large', hidden: [] }; }
+}
+let display = loadDisplay();
+function applyDisplay() {
+  document.body.dataset.size = display.size;
+  for (const id in tiles) $(id).hidden = display.hidden.includes(id);
+}
+function saveDisplay() {
+  applyDisplay();
+  try { localStorage.setItem(displayKey, JSON.stringify(display)); }
+  catch { report('Réglage non enregistré sur cet appareil.'); }
+}
+function initDisplaySettings() {
+  $('contactSize').value = display.size;
+  $('contactSize').onchange = () => { display.size = $('contactSize').value; saveDisplay(); };
+  for (const [id, name] of Object.entries(tiles)) {
+    const label = el('label'), box = el('input');
+    label.className = 'choice'; box.type = 'checkbox'; box.checked = !display.hidden.includes(id);
+    box.onchange = () => {
+      display.hidden = display.hidden.filter(x => x !== id);
+      if (!box.checked) display.hidden.push(id);
+      saveDisplay();
+    };
+    label.append(box, el('span', name));
+    $('tileChoices').append(label);
+  }
+}
 const errorText = e => e?.message || String(e);
 const setStatus = t => { $('status').textContent = t; };
 function report(t) {
@@ -349,6 +381,7 @@ function settings() {
   }
 
   initRingSettings();
+  initDisplaySettings();
 
   $('greetingInput').value = data.greeting;
   $('saveGreeting').onclick = async () => {
@@ -531,6 +564,7 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(() => { if (!$('home').hidden) checkSignals().catch(() => {}); }, 60000);
 
+applyDisplay();
 render();
 if (initClient()) session().catch(e => setStatus('Connexion impossible : ' + errorText(e)));
 else setStatus('Non synchronisé – configurez Supabase dans les réglages.');

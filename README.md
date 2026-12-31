@@ -84,3 +84,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.10.0 — Bijoux et curseur du son
 - Jeux « Bijoux » (niveaux, reprise automatique) et « Bijoux calmes », adaptés de Jewelsback (MIT).
 - Curseur du son horizontal à côté du titre.
+
+## V1.11.0 — affichage
+- Réglages > Affichage : taille des proches et tuiles visibles (par appareil).

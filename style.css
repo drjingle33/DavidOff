@@ -37,3 +37,11 @@ iframe.gameframe{aspect-ratio:auto;max-height:none;height:calc(100dvh - 170px);m
 body.contact-view #sound{display:none}body.contact-view{padding-right:clamp(12px,2vw,28px)}
 #call{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center;padding:16px 76px 16px 16px}
 #call video{width:100%;max-height:60dvh}#call img{width:100%;max-width:320px}
+.activities{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.activities button[hidden]{display:none}
+@media(max-width:650px){.activities{grid-template-columns:repeat(2,1fr)}}
+.choice{display:flex;align-items:center;gap:12px;min-height:48px;font-size:20px}.choice input{width:28px;height:28px}
+body[data-size=small] #contacts,body[data-size=medium] #contacts{grid-template-columns:repeat(auto-fit,minmax(130px,var(--tile)));justify-content:center}
+body[data-size=small]{--tile:160px;--photo:clamp(70px,14vh,120px)}body[data-size=medium]{--tile:230px;--photo:clamp(80px,19vh,170px)}
+body[data-size=small] #contacts .contact,body[data-size=medium] #contacts .contact{font-size:20px}
+body[data-size=small] #contacts :is(img,.placeholder),body[data-size=medium] #contacts :is(img,.placeholder){height:var(--photo)}
+body[data-size=small] #contacts .missed{font-size:36px;padding:6px}
