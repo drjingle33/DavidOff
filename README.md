@@ -60,3 +60,9 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 - Exécuter une fois supabase/mise-a-jour-1.3.sql dans le SQL Editor.
 - Réglages : coller un lien YouTube, donner un nom, choisir Musique ou Vidéos, puis Ajouter.
 - YouTube nécessite Internet ; certaines vidéos interdisent la lecture intégrée et des publicités peuvent apparaître.
+
+## V1.4.0 — « J'ai essayé de t'appeler »
+- Exécuter une fois supabase/mise-a-jour-1.4.sql.
+- Sur votre appareil : Réglages (5 touches sur le titre) > Prévenir d'un appel sans réponse.
+- La tablette vérifie chaque minute, application ouverte sur l'accueil. Pas de sonnerie.
+- Toucher la photo lance l'appel et efface le 📞 sur cet appareil.

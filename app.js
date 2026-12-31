@@ -9,7 +9,7 @@ const defaultContacts = () => ['Maman', 'Papa', 'Ma sœur', 'Mon frère']
   .map((name, i) => ({ slot: i + 1, name, phone: '', photo_path: null, photo: null, newPhoto: false }));
 const emptyData = () => ({
   contacts: defaultContacts(), greeting: defaultGreeting,
-  wallpaper: null, wallpaperName: null, veil: 60, media: [],
+  missed: {}, seen: {}, wallpaper: null, wallpaperName: null, veil: 60, media: [],
   dirty: { contacts: false, greeting: false, wallpaper: false, veil: false, media: false }
 });
 
@@ -59,7 +59,17 @@ function render() {
     if (c.photo) { const img = el('img'); img.src = c.photo; img.alt = ''; b.append(img); }
     else { const p = el('div', '👤'); p.className = 'placeholder'; p.setAttribute('aria-hidden', 'true'); b.append(p); }
     b.append(el('span', c.name));
-    b.onclick = () => { if (c.phone) location.href = 'tel:' + c.phone; else setStatus('Numéro non configuré.'); };
+    const at = data.missed[c.slot];
+    if (at && data.seen[c.slot] !== at) {
+      const badge = el('strong', '📞'); badge.className = 'missed';
+      badge.setAttribute('aria-label', 'a essayé de t’appeler');
+      b.append(badge);
+    }
+    b.onclick = () => {
+      if (!c.phone) { setStatus('Numéro non configuré.'); return; }
+      if (at) { data.seen[c.slot] = at; persist(); render(); }
+      location.href = 'tel:' + c.phone;
+    };
     root.append(b);
   });
 }
@@ -233,6 +243,26 @@ async function sync({ send = false } = {}) {
   } finally { busy = false; }
 }
 
+// --- Signal « J'ai essayé de t'appeler » ---
+async function checkSignals() {
+  if (!user || document.visibilityState !== 'visible') return;
+  const { data: rows, error } = await client.from('davidoff_contacts').select('slot,missed_at');
+  if (error) return; // hors connexion ou SQL 1.4 non exécuté : on réessaiera
+  const missed = Object.fromEntries(rows.filter(r => r.missed_at).map(r => [r.slot, r.missed_at]));
+  if (JSON.stringify(missed) === JSON.stringify(data.missed)) return;
+  data.missed = missed; persist(); render();
+}
+async function sendSignal(slot, name) {
+  const reason = offlineReason();
+  if (reason) { $('signalStatus').textContent = `Signal non envoyé : ${reason}.`; return; }
+  const { data: rows, error } = await client.from('davidoff_contacts')
+    .update({ missed_at: new Date().toISOString() }).eq('slot', slot).select('slot');
+  $('signalStatus').textContent = error
+    ? `Signal non envoyé : ${error.message} (avez-vous exécuté supabase/mise-a-jour-1.4.sql ?)`
+    : rows.length ? `Signal envoyé pour ${name}.`
+    : 'Signal non envoyé : enregistrez d’abord les proches avec « Enregistrer et synchroniser ».';
+}
+
 // Enregistre sur l'appareil, puis envoie au cloud si possible.
 async function save() {
   const stored = persist();
@@ -252,7 +282,7 @@ async function session() {
   const { data: auth, error } = await client.auth.getSession();
   if (error) throw error;
   user = auth.session?.user || null;
-  if (user) await sync();
+  if (user) { await sync(); await checkSignals(); }
   else setStatus('Non connecté : modifications non partagées.');
 }
 
@@ -309,6 +339,10 @@ function settings() {
     data.wallpaperName = null;
     if (await sync()) { const message = $('status').textContent; settings(); report(message); }
   };
+
+  for (const c of data.contacts) {
+    $('signals').append(button(`📞 ${c.name} : j’ai essayé de t’appeler`, () => sendSignal(c.slot, c.name)));
+  }
 
   $('greetingInput').value = data.greeting;
   $('saveGreeting').onclick = async () => {
@@ -462,7 +496,7 @@ function showMedia(kind, heading) {
 // --- Activités ---
 function title(t) { $('content').append(el('h2', t)); }
 function stopCamera() { camera?.getTracks().forEach(t => t.stop()); camera = null; }
-$('back').onclick = () => { stopCamera(); show('home'); render(); };
+$('back').onclick = () => { stopCamera(); show('home'); render(); checkSignals().catch(() => {}); };
 $('music').onclick = () => {
   if (showMedia('musique', 'Musique')) return;
   const f = el('input'); f.type = 'file'; f.accept = 'audio/*';
@@ -505,8 +539,9 @@ $('video').onclick = () => {
 
 // Au retour dans l'application, on récupère les changements faits ailleurs.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && user && !$('home').hidden) sync();
+  if (document.visibilityState === 'visible' && user && !$('home').hidden) sync().then(checkSignals);
 });
+setInterval(() => { if (!$('home').hidden) checkSignals().catch(() => {}); }, 60000);
 
 render();
 if (initClient()) session().catch(e => setStatus('Connexion impossible : ' + errorText(e)));
