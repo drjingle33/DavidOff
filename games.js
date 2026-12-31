@@ -28,22 +28,46 @@ function jewelsGame(mode, name) {
 function pairsGame() {
   title('Jeu des paires');
   document.body.classList.add('playing');
+  const area = el('div'); area.className = 'pairs-game';
   const grid = el('div'); grid.className = 'pairs';
-  const values = ['🐱', '🐱', '🐶', '🐶', '🌳', '🌳'].sort(() => Math.random() - .5);
-  let open = [], matched = 0;
-  values.forEach(v => {
-    const b = button('❓', () => {
-      if (open.length >= 2 || b.disabled) return;
-      b.textContent = v; b.disabled = true; open.push([b, v]);
-      if (open.length < 2) return;
-      if (open[0][1] === open[1][1]) {
-        open = []; matched += 2;
-        if (matched === values.length) $('content').append(el('p', 'Bravo !'));
-      } else setTimeout(() => { open.forEach(([x]) => { x.textContent = '❓'; x.disabled = false; }); open = []; }, 900);
+  const message = el('p'); message.setAttribute('role', 'status');
+  const replay = button('🔄 Rejouer', startRound);
+  replay.hidden = true;
+  area.append(grid, message, replay);
+  $('content').append(area);
+
+  function startRound() {
+    grid.replaceChildren();
+    message.textContent = '';
+    replay.hidden = true;
+    const values = ['🐱', '🐱', '🐶', '🐶', '🌳', '🌳']
+      .sort(() => Math.random() - .5);
+    let open = [], matched = 0, finished = false;
+    values.forEach(v => {
+      const b = button('❓', () => {
+        if (finished || open.length >= 2 || b.disabled) return;
+        b.textContent = v; b.disabled = true; open.push([b, v]);
+        if (open.length < 2) return;
+        if (open[0][1] === open[1][1]) {
+          open = []; matched += 2;
+          if (matched === values.length) {
+            finished = true;
+            message.textContent = 'Bravo ! Tu as trouvé toutes les paires.';
+            replay.hidden = false;
+          }
+        } else {
+          const previous = open;
+          open = [];
+          setTimeout(() => {
+            if (!grid.isConnected || finished) return;
+            previous.forEach(([x]) => { x.textContent = '❓'; x.disabled = false; });
+          }, 900);
+        }
+      });
+      grid.append(b);
     });
-    grid.append(b);
-  });
-  $('content').append(grid);
+  }
+  startRound();
 }
 
 // Fruits : aligner 3 fruits identiques. Ni chronomètre, ni partie perdue.
