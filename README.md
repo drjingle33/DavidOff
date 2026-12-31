@@ -1,10 +1,34 @@
-# DavidOff 1.0.0
-Prototype PWA pour Samsung et iPad.
+# DavidOff V1.1.1 — Installation complète
 
-1. Décompresser dans un dossier davidoff.
-2. Ouvrir le dossier dans Visual Studio Code.
-3. Créer le dépôt GitHub davidoff.
-4. Activer GitHub Pages depuis Settings > Pages, branche main, dossier /(root).
-5. Dans le terminal : git init ; git branch -M main ; git add . ; git commit -m "Version 1.0.0" ; git remote add origin https://github.com/drjingle33/davidoff.git ; git push -u origin main.
+Ce ZIP remplace la base V1.0.0 et le correctif précédent. Faites une copie du dossier existant, puis copiez le contenu du ZIP à la racine du dépôt local, sans supprimer .git. Aucun secret Supabase dans GitHub.
 
-Mises à jour : git add . ; git commit -m "Mise à jour" ; git push. Incrémenter aussi la version dans sw.js et manifest si nécessaire. Les données privées restent locales. La vidéo est un test caméra locale, pas un appel distant. Les mises à jour ne sont pas garanties immédiates. Tester sur chaque appareil.
+## 1. Supabase
+Choisir un projet existant (éventuellement celui du club, avec tables/bucket distincts) ou un nouveau projet. Exécuter supabase/schema.sql dans SQL Editor. Créer un utilisateur Auth dans Authentication > Users, avec adresse e-mail et mot de passe, pour l'administrateur. Utiliser le même compte sur les appareils de confiance. Ne pas ouvrir les inscriptions publiques si un seul compte est prévu. Copier l'URL du projet et la clé publishable (ou anon legacy) dans les réglages de l'app. Ne jamais utiliser service_role/secret.
+Le bucket davidoff-private doit rester privé. Les politiques RLS limitent l'accès au compte connecté. La création du bucket par SQL nécessite les droits du propriétaire du projet ; si elle échoue, créer manuellement le bucket privé davidoff-private, limite 5 Mo, puis relancer les politiques.
+
+## 2. Publication
+Dans VS Code, vérifier que les fichiers index.html, app.js, updater.js, style.css, sw.js, manifest.webmanifest et icons sont à la racine. Terminal :
+git add .
+git commit -m "DavidOff V1.1.1 Supabase et mises a jour"
+git push
+
+## 3. Connexion
+Ouvrir l'app en ligne. Réglages > configurer URL et clé publique > se connecter > saisir noms, numéros, photos > enregistrer et synchroniser. Sur un autre appareil, entrer la même configuration et se connecter avec le même compte. La clé publique est non secrète, mais les données sont protégées par Auth/RLS. Ne pas mettre les identifiants dans le dépôt. La bibliothèque Supabase JS est chargée depuis jsDelivr ; première connexion nécessite Internet.
+
+## 4. Mise à jour
+Le Service Worker vérifie au lancement, au retour au premier plan et toutes les heures quand la page reste active. En réglages, cliquer Vérifier les mises à jour puis Installer si proposé. La première transition depuis V1.0.0 peut nécessiter deux ouvertures ou une vérification manuelle ; les appareils doivent être connectés. Les mises à jour ne sont pas garanties en arrière-plan sur iOS.
+
+## 5. Limites
+- Appels via tel: uniquement si l'appareil sait les gérer ; pas de visiophonie distante.
+- Musique locale et jeu des paires ; fichiers audio non synchronisés.
+- Caméra locale uniquement.
+- Photos privées téléchargées en mémoire, non disponibles hors ligne ; noms et numéros cloud non mis en cache dans cette version.
+- Anciennes données locales V1.0.0 non migrées automatiquement : recopier les contacts après connexion si nécessaire. Ne pas effacer l'ancien projet avant vérification.
+- Test syntaxique et structurel effectué ; non testé sur Supabase réel ni sur Samsung/iPad/iPhone. Faire un essai sur deux appareils et vérifier les politiques avant usage familial.
+- Pour sauvegarde hors incident, configurer une stratégie de sauvegarde/export indépendante sur Supabase.
+
+## 6. Passage de 1.1.0 à 1.1.1
+La clé publiable du projet est préremplie. L'adresse exacte du projet doit être saisie dans Réglages : copiez la Project URL depuis Supabase. Aucun mot de passe ni clé secrète n'est fourni dans ce ZIP.
+Les fichiers sont à copier par-dessus le projet existant, sans supprimer .git.
+Après publication, sur chaque appareil : ouvrir DavidOff, Réglages, Vérifier les mises à jour, puis Installer si proposé. La première installation du nouveau service worker peut demander un rechargement. Saisir l'adresse Supabase exacte puis se connecter.
+Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas une synchronisation en temps réel pendant que l'écran reste ouvert.
