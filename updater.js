@@ -103,5 +103,9 @@ window.DavidUpdate = (() => {
       .catch(() => status('Service de mise à jour indisponible. Ouvrez l’application en HTTPS.'));
   }
 
-  return { check, install };
+  function ready() {
+    if (registration && registration.waiting) showInstall(registration.waiting);
+  }
+
+  return { check, install, ready };
 })();

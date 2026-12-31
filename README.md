@@ -1,4 +1,4 @@
-# DavidOff V1.1.2 — Installation complète
+# DavidOff V1.1.3 — Installation complète
 
 Ce ZIP remplace la base V1.0.0 et le correctif précédent. Faites une copie du dossier existant, puis copiez le contenu du ZIP à la racine du dépôt local, sans supprimer .git. Aucun secret Supabase dans GitHub.
 
@@ -9,7 +9,7 @@ Le bucket davidoff-private doit rester privé. Les politiques RLS limitent l'acc
 ## 2. Publication
 Dans VS Code, vérifier que les fichiers index.html, app.js, updater.js, style.css, sw.js, manifest.webmanifest et icons sont à la racine. Terminal :
 git add .
-git commit -m "DavidOff V1.1.2 Supabase et mises a jour"
+git commit -m "DavidOff V1.1.3 Supabase et mises a jour"
 git push
 
 ## 3. Connexion
@@ -34,9 +34,15 @@ Après publication, sur chaque appareil : ouvrir DavidOff, Réglages, Vérifier 
 Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas une synchronisation en temps réel pendant que l'écran reste ouvert.
 
 
-## 7. Correctif V1.1.2 — mises à jour iPhone et PC
+## 7. Correctif V1.1.3 — mises à jour iPhone et PC
 - Le Service Worker recharge les fichiers de l'application depuis le réseau lors de l'installation d'une nouvelle version, au lieu de risquer de reprendre des fichiers présents dans le cache HTTP.
 - La vérification est relancée au démarrage, au retour dans l'application, au retour depuis le cache de navigation, à la reconnexion Internet et toutes les heures lorsque la page est visible.
 - L'état de téléchargement et l'état « Application à jour » sont affichés plus clairement.
 - Sur iPhone/iPad, iOS peut suspendre les vérifications en arrière-plan : la recherche reprend lorsque l'application est rouverte. Il faut publier le site en HTTPS et ouvrir l'application au moins une fois avec Internet.
 - Sur PC, les mises à jour sont vérifiées lorsque le navigateur est ouvert et que l'application est visible.
+
+
+## V1.1.3 — accès accompagnant
+- Le bouton Réglages n'est plus affiché à l'utilisateur.
+- L'accompagnant ouvre les réglages en touchant rapidement 5 fois le titre DavidOff.
+- Correction de l'affichage du bouton d'installation d'une mise à jour déjà en attente.
