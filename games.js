@@ -27,6 +27,7 @@ function jewelsGame(mode, name) {
 
 function pairsGame() {
   title('Jeu des paires');
+  document.body.classList.add('playing');
   const grid = el('div'); grid.className = 'pairs';
   const values = ['🐱', '🐱', '🐶', '🐶', '🌳', '🌳'].sort(() => Math.random() - .5);
   let open = [], matched = 0;

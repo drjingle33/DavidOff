@@ -9,11 +9,15 @@ const defaultContacts = () => ['Maman', 'Papa', 'Ma sœur', 'Mon frère']
   .map((name, i) => ({ slot: i + 1, name, phone: '', photo_path: null, photo: null, newPhoto: false }));
 const emptyData = () => ({
   contacts: defaultContacts(), greeting: defaultGreeting,
-  missed: {}, seen: {}, wallpaper: null, wallpaperName: null, veil: 60, media: [],
+  missed: {}, seen: {}, wallpaper: null, wallpaperName: null, veil: 60, media: [], removed: [], birthdays: {}, tileBg: {}, trash: [],
   dirty: { contacts: false, greeting: false, wallpaper: false, veil: false, media: false }
 });
 
-let client = null, user = null, camera = null, busy = false;
+let client = null, user = null, camera = null, queue = Promise.resolve();
+const maxContacts = 12;
+// Compte les modifications : un envoi ne valide pas un changement fait pendant qu'il était en cours.
+const rev = {};
+function touch(key) { data.dirty[key] = true; rev[key] = (rev[key] || 0) + 1; }
 let data = loadData();
 
 // --- Stockage sur l'appareil (fonctionne même sans connexion) ---
@@ -32,7 +36,7 @@ const isDirty = () => Object.values(data.dirty).some(Boolean);
 // --- Affichage ---
 // Taille des proches et tuiles visibles : propres à chaque appareil.
 const displayKey = 'davidoff-display';
-const tiles = { music: '🎵 Musique', videos: '▶️ Vidéos', games: '🎮 Jeux', video: '📹 Caméra' };
+const tiles = { music: '🎵 Musique', ytmusic: '🎧 YouTube Music', birthdays: '🎂 Anniversaires', videos: '▶️ Vidéos', games: '🎮 Jeux', video: '📹 Caméra' };
 function loadDisplay() {
   try { return { size: 'large', hidden: [], ...JSON.parse(localStorage.getItem(displayKey)) }; }
   catch { return { size: 'large', hidden: [] }; }
@@ -80,7 +84,47 @@ function applyWallpaper(veil) {
   $('wallpaper').style.backgroundImage = data.wallpaper
     ? `linear-gradient(rgba(255,255,255,${v}),rgba(255,255,255,${v})),url("${data.wallpaper}")` : '';
 }
+// Images de fond des tuiles d'activité.
+function applyTiles() {
+  for (const id in tiles) {
+    const image = data.tileBg[id]?.image;
+    $(id).style.backgroundImage = image ? `url("${image}")` : '';
+    $(id).classList.toggle('has-bg', !!image);
+  }
+}
+
+// --- Anniversaires ---
+function nextBirthday(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  let y = now.getFullYear();
+  if (Date.UTC(y, month - 1, day) < today) y++;
+  return { days: Math.round((Date.UTC(y, month - 1, day) - today) / 864e5), age: y - year, month, day };
+}
+const birthdayList = () => data.contacts.filter(c => data.birthdays[c.slot])
+  .map(c => ({ c, ...nextBirthday(data.birthdays[c.slot]) })).sort((a, b) => a.days - b.days);
+function showBirthdays() {
+  show('birthdays');
+  title('Anniversaires');
+  const list = el('div'); list.className = 'birthdays';
+  for (const { c, days, age, month, day } of birthdayList()) {
+    const row = el('article');
+    if (c.photo) { const img = el('img'); img.src = c.photo; img.alt = ''; row.append(img); }
+    else row.append(el('div', '👤'));
+    const date = new Date(2000, month - 1, day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    const when = days === 0 ? '🎉 Aujourd’hui !' : days === 1 ? 'Demain' : `Dans ${days} jours`;
+    const text = el('div');
+    text.append(el('strong', c.name), el('span', date + (age > 0 ? ` – ${age} an${age > 1 ? 's' : ''}` : '')), el('span', when));
+    if (days === 0) row.className = 'today';
+    row.append(text); list.append(row);
+  }
+  if (!list.children.length) list.append(el('p', 'Aucun anniversaire enregistré.'));
+  $('content').append(list);
+}
+
 function render() {
+  applyTiles();
+  $('birthdays').classList.toggle('today', birthdayList().some(b => b.days === 0));
   $('greeting').textContent = data.greeting;
   document.body.classList.toggle('has-wallpaper', !!data.wallpaper);
   applyWallpaper(data.veil);
@@ -160,38 +204,52 @@ function offlineReason() {
 // Envoie vers le cloud ce qui a été modifié sur cet appareil.
 async function push() {
   if (data.dirty.contacts) {
-    const old = [];
+    const at = rev.contacts, old = [], gone = data.removed.slice();
+    if (gone.length) {
+      const { data: rows, error } = await client.from('davidoff_contacts').delete().in('slot', gone).select('photo_path');
+      if (error) throw error;
+      old.push(...(rows || []).map(r => r.photo_path).filter(Boolean));
+      data.removed = data.removed.filter(slot => !gone.includes(slot)); persist();
+    }
     for (const c of data.contacts) {
       if (!c.newPhoto) continue;
-      const path = `${user.id}/${crypto.randomUUID()}.jpg`;
-      const { error } = await client.storage.from(bucket).upload(path, await toBlob(c.photo), { contentType: 'image/jpeg' });
+      const photo = c.photo, path = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await client.storage.from(bucket).upload(path, await toBlob(photo), { contentType: 'image/jpeg' });
       if (error) throw error;
       if (c.photo_path) old.push(c.photo_path);
-      c.photo_path = path; c.newPhoto = false;
+      c.photo_path = path;
+      if (c.photo === photo) c.newPhoto = false;
     }
     const rows = data.contacts.map(c => ({
       owner_id: user.id, slot: c.slot, name: c.name, phone: c.phone,
       photo_path: c.photo_path, updated_at: new Date().toISOString()
     }));
     const { error } = await client.from('davidoff_contacts').upsert(rows, { onConflict: 'owner_id,slot' });
-    if (error) throw error;
-    data.dirty.contacts = false; persist();
+    if (error) throw error.code === '23514' && rows.some(r => r.slot > 4)
+      ? Error('pour plus de 4 contacts, exécutez supabase/mise-a-jour-1.12.sql dans Supabase') : error;
+    if (rev.contacts === at) data.dirty.contacts = false;
+    persist();
     if (old.length) await client.storage.from(bucket).remove(old);
   }
   if (data.dirty.greeting) {
+    const at = rev.greeting;
     const { error } = await client.from('davidoff_settings')
       .upsert({ owner_id: user.id, greeting: data.greeting, updated_at: new Date().toISOString() });
     if (error) throw error;
-    data.dirty.greeting = false; persist();
+    if (rev.greeting === at) data.dirty.greeting = false;
+    persist();
   }
   for (const key of ['veil', 'media']) {
     if (!data.dirty[key]) continue;
+    const at = rev[key];
     const { error } = await client.from('davidoff_settings')
       .upsert({ owner_id: user.id, [key]: data[key], updated_at: new Date().toISOString() });
     if (error) throw Error(`${error.message} — avez-vous exécuté supabase/mise-a-jour-1.3.sql ?`);
-    data.dirty[key] = false; persist();
+    if (rev[key] === at) data.dirty[key] = false;
+    persist();
   }
   if (data.dirty.wallpaper) {
+    const at = rev.wallpaper;
     const old = await listWallpapers();
     let name = null;
     if (data.wallpaper) {
@@ -203,7 +261,42 @@ async function push() {
       const { error } = await client.storage.from(bucket).remove(old.map(n => `${user.id}/${n}`));
       if (error) throw error;
     }
-    data.wallpaperName = name; data.dirty.wallpaper = false; persist();
+    data.wallpaperName = name;
+    if (rev.wallpaper === at) data.dirty.wallpaper = false;
+    persist();
+  }
+  await pushExtras();
+}
+
+async function pushExtras() {
+  const missing = e => Error(`${e.message} — avez-vous exécuté supabase/mise-a-jour-1.14.sql ?`);
+  const send = async values => {
+    const { error } = await client.from('davidoff_settings')
+      .upsert({ owner_id: user.id, ...values, updated_at: new Date().toISOString() });
+    if (error) throw missing(error);
+  };
+  if (data.dirty.birthdays) {
+    const at = rev.birthdays;
+    await send({ birthdays: data.birthdays });
+    if (rev.birthdays === at) data.dirty.birthdays = false;
+    persist();
+  }
+  if (data.dirty.tileBg) {
+    const at = rev.tileBg;
+    for (const [id, tile] of Object.entries(data.tileBg)) {
+      if (tile.path) continue;
+      const path = `${user.id}/tile-${id}-${crypto.randomUUID()}.jpg`;
+      const { error } = await client.storage.from(bucket).upload(path, await toBlob(tile.image), { contentType: 'image/jpeg' });
+      if (error) throw error;
+      tile.path = path;
+    }
+    await send({ tile_backgrounds: Object.fromEntries(Object.entries(data.tileBg)
+      .filter(([, t]) => t.path).map(([id, t]) => [id, t.path])) });
+    if (rev.tileBg === at) data.dirty.tileBg = false;
+    const old = data.trash.slice();
+    if (old.length) await client.storage.from(bucket).remove(old);
+    data.trash = data.trash.filter(p => !old.includes(p));
+    persist();
   }
 }
 
@@ -226,8 +319,8 @@ async function pull() {
     if (error) throw error;
     if (rows.length) {
       const next = [];
-      for (const d of defaultContacts()) {
-        const c = { ...d, ...(rows.find(x => x.slot === d.slot) || {}) };
+      for (const row of rows) {
+        const c = { photo: null, newPhoto: false, ...row };
         const before = data.contacts.find(x => x.slot === c.slot);
         if (c.photo_path) {
           if (before?.photo_path === c.photo_path && before.photo) c.photo = before.photo;
@@ -246,33 +339,50 @@ async function pull() {
     if (row && row.media === undefined) warnings.push('vidéos et voile (SQL 1.3 non exécuté)');
     if (!data.dirty.veil && typeof row?.veil === 'number') data.veil = row.veil;
     if (!data.dirty.media && Array.isArray(row?.media)) data.media = row.media;
+    if (!data.dirty.birthdays && row?.birthdays) data.birthdays = row.birthdays;
+    if (!data.dirty.tileBg && row?.tile_backgrounds) {
+      const next = {};
+      for (const [id, path] of Object.entries(row.tile_backgrounds)) {
+        const before = data.tileBg[id];
+        if (before?.path === path) next[id] = before;
+        else try { next[id] = { path, image: await download(path) }; } catch { warnings.push('fond d’une tuile'); }
+      }
+      if (!data.dirty.tileBg) data.tileBg = next;
+    }
   } catch { warnings.push('message d’accueil'); }
   try {
     const name = (await listWallpapers()).pop() || null;
     if (!data.dirty.wallpaper && (name !== data.wallpaperName || (name && !data.wallpaper))) {
-      data.wallpaper = name ? await download(`${user.id}/${name}`) : null;
-      data.wallpaperName = name;
+      const image = name ? await download(`${user.id}/${name}`) : null;
+      if (!data.dirty.wallpaper) { data.wallpaper = image; data.wallpaperName = name; }
     }
   } catch { warnings.push('fond d’écran'); }
   return warnings;
 }
 
-async function sync({ send = false } = {}) {
+// Les synchronisations passent l'une après l'autre : aucune demande n'est abandonnée.
+function sync() {
+  const run = queue.then(runSync);
+  queue = run.catch(() => {});
+  return run;
+}
+async function runSync() {
   const reason = offlineReason();
   if (reason) { report(`Pas de synchronisation : ${reason}.`); return false; }
-  if (busy) { report('Synchronisation déjà en cours, réessayez dans un instant.'); return false; }
-  busy = true;
   try {
-    if (send) await push();
+    // Envoie d'abord ce qui attend ; un échec d'envoi n'empêche pas de recevoir.
+    let failed = null;
+    try { await push(); } catch (e) { failed = e; }
     const warnings = await pull();
     persist(); render();
-    if (isDirty()) report('Des modifications de cet appareil ne sont pas encore envoyées. Utilisez « Enregistrer et synchroniser ».');
+    if (failed) { report('Envoi impossible : ' + errorText(failed)); return false; }
+    if (isDirty()) report('Des modifications de cet appareil ne sont pas encore envoyées.');
     else report(warnings.length ? 'Synchronisé, sauf : ' + warnings.join(', ') + '.' : 'Synchronisé.');
     return true;
   } catch (e) {
     report('Synchronisation impossible : ' + errorText(e));
     return false;
-  } finally { busy = false; }
+  }
 }
 
 // --- Signal « J'ai essayé de t'appeler » ---
@@ -306,7 +416,7 @@ async function save() {
     return;
   }
   report('Envoi en cours…');
-  await sync({ send: true });
+  await sync();
 }
 
 async function session() {
@@ -371,23 +481,29 @@ function settings() {
     if (offlineReason()) { await sync(); return; }
     if (isDirty() && !confirm('Remplacer les modifications non envoyées de cet appareil par celles du cloud ?')) return;
     data.dirty = emptyData().dirty;
+    data.removed = [];
+    data.trash = [];
     data.wallpaperName = null;
     if (await sync()) { const message = $('status').textContent; settings(); report(message); }
   };
 
-  for (const c of data.contacts) {
-    $('signals').append(button(`📞 ${c.name} : j’ai essayé de t’appeler`, () => sendSignal(c.slot, c.name)));
-    $('signals').append(button(`📹 ${c.name} : appel vidéo`, () => startCall(c.slot, c.name)));
-  }
-
-  initRingSettings();
+  listContactActions();
   initDisplaySettings();
+  // Efface les 📞 sur cet appareil et, si connecté, sur tous les autres.
+  $('clearMissed').onclick = async () => {
+    Object.assign(data.seen, data.missed);
+    data.missed = {}; persist(); render();
+    const reason = offlineReason();
+    if (reason) { $('signalStatus').textContent = `Effacé sur cet appareil seulement : ${reason}.`; return; }
+    const { error } = await client.from('davidoff_contacts').update({ missed_at: null }).gte('slot', 1);
+    $('signalStatus').textContent = error ? 'Effacement impossible : ' + error.message : 'Appels en absence effacés.';
+  };
 
   $('greetingInput').value = data.greeting;
   $('saveGreeting').onclick = async () => {
     const value = $('greetingInput').value.trim();
     if (!value) { report('Le message ne peut pas être vide.'); return; }
-    data.greeting = value; data.dirty.greeting = true;
+    data.greeting = value; touch('greeting');
     await save();
   };
 
@@ -396,19 +512,36 @@ function settings() {
     if (!file) { report('Choisissez d’abord une image.'); return; }
     try {
       data.wallpaper = await compress(file, 1600, false);
-      data.dirty.wallpaper = true;
+      touch('wallpaper');
       await save();
     } catch (e) { report('Image illisible : ' + errorText(e)); }
   };
   $('removeWallpaper').onclick = async () => {
-    data.wallpaper = null; data.dirty.wallpaper = true;
+    data.wallpaper = null; touch('wallpaper');
     await save();
   };
+
+  for (const [id, name] of Object.entries(tiles)) $('tileSelect').append(new Option(name, id));
+  const changeTile = async image => {
+    const id = $('tileSelect').value;
+    if (data.tileBg[id]?.path) data.trash.push(data.tileBg[id].path);
+    if (image) data.tileBg[id] = { path: null, image }; else delete data.tileBg[id];
+    touch('tileBg');
+    await save();
+    if ($('tileStatus')) $('tileStatus').textContent = $('status').textContent;
+  };
+  $('saveTile').onclick = async () => {
+    const file = $('tileInput').files[0];
+    if (!file) { $('tileStatus').textContent = 'Choisissez d’abord une image.'; return; }
+    try { await changeTile(await compress(file, 600, false)); }
+    catch (e) { $('tileStatus').textContent = 'Image illisible : ' + errorText(e); }
+  };
+  $('removeTile').onclick = () => changeTile(null);
 
   $('veilInput').value = data.veil;
   $('veilInput').oninput = () => applyWallpaper(Number($('veilInput').value));
   $('veilInput').onchange = async () => {
-    data.veil = Number($('veilInput').value); data.dirty.veil = true;
+    data.veil = Number($('veilInput').value); touch('veil');
     await save();
   };
 
@@ -416,26 +549,50 @@ function settings() {
   $('addMedia').onclick = async () => {
     const link = parseYouTube($('mediaUrl').value);
     const name = $('mediaTitle').value.trim();
-    if (!link) { $('mediaStatus').textContent = 'Lien YouTube non reconnu.'; return; }
+    if (!link) { $('mediaStatus').textContent = 'Lien non reconnu : copiez le lien d’une vidéo ou d’une playlist (pas d’une chaîne ni d’une recherche).'; return; }
     if (!name) { $('mediaStatus').textContent = 'Donnez un nom.'; return; }
     data.media = [...data.media, { title: name, kind: $('mediaKind').value, ...link }];
-    data.dirty.media = true;
+    touch('media');
     $('mediaUrl').value = ''; $('mediaTitle').value = '';
     listMedia();
     await save();
     if ($('mediaStatus')) $('mediaStatus').textContent = 'Ajouté. ' + $('status').textContent;
   };
 
-  const inputs = data.contacts.map(c => {
-    const article = el('article');
+  const inputs = [];
+  function addEditor(c, isNew = false) {
+    const article = el('article'), heading = el('h4', isNew ? 'Nouveau contact' : c.name);
     const [nameLabel, name] = field('Nom', 'text', c.name);
     const [phoneLabel, phone] = field('Téléphone', 'tel', c.phone);
+    const shownBirthday = data.birthdays[c.slot] || '';
+    const [birthdayLabel, birthday] = field('Anniversaire', 'date', shownBirthday);
     const [fileLabel, file] = field('Nouvelle photo', 'file');
     name.maxLength = 60; phone.maxLength = 40; file.accept = 'image/*';
-    article.append(el('h4', 'Contact ' + c.slot), nameLabel, phoneLabel, fileLabel);
+    const entry = { slot: c.slot, isNew, name, phone, file, heading, shownName: c.name, shownPhone: c.phone, birthday, shownBirthday };
+    const remove = button('🗑️ Supprimer', async () => {
+      if (!entry.isNew) {
+        if (data.contacts.length < 2) { report('Gardez au moins un contact.'); return; }
+        if (!confirm(`Supprimer « ${entry.shownName} » ?`)) return;
+        data.contacts = data.contacts.filter(x => x.slot !== entry.slot);
+        data.removed.push(entry.slot);
+        if (data.birthdays[entry.slot]) { delete data.birthdays[entry.slot]; touch('birthdays'); }
+        touch('contacts');
+      }
+      inputs.splice(inputs.indexOf(entry), 1);
+      article.remove();
+      if (!entry.isNew) { listContactActions(); await save(); }
+    });
+    inputs.push(entry);
+    article.append(heading, nameLabel, phoneLabel, birthdayLabel, fileLabel, remove);
     $('editContacts').append(article);
-    return { slot: c.slot, name, phone, file };
-  });
+    return entry;
+  }
+  data.contacts.forEach(c => addEditor(c));
+  $('addContact').onclick = () => {
+    if (inputs.length >= maxContacts) { report(`Maximum ${maxContacts} contacts.`); return; }
+    const slot = Math.max(0, ...inputs.map(i => i.slot), ...data.contacts.map(c => c.slot), ...data.removed) + 1;
+    addEditor({ slot, name: '', phone: '' }, true).name.focus();
+  };
   $('saveContacts').onclick = async () => {
     const b = $('saveContacts');
     b.disabled = true;
@@ -445,15 +602,30 @@ function settings() {
         const name = i.name.value.trim();
         if (!name) throw Error('Un nom est obligatoire.');
         const photo = i.file.files[0] ? await compress(i.file.files[0], 400, true) : null;
-        changes.push({ slot: i.slot, name, phone: i.phone.value.trim(), photo });
+        changes.push({ i, name, phone: i.phone.value.trim(), photo });
       }
-      for (const { slot, name, phone, photo } of changes) {
-        const c = data.contacts.find(x => x.slot === slot);
-        c.name = name; c.phone = phone;
+      for (const { i, name, phone, photo } of changes) {
+        let c = data.contacts.find(x => x.slot === i.slot);
+        if (i.isNew && !c) {
+          c = { slot: i.slot, name, phone, photo_path: null, photo: null, newPhoto: false };
+          data.contacts.push(c);
+        }
+        if (!c) continue; // supprimé entre-temps sur un autre appareil
+        // Seuls les champs modifiés ici remplacent les valeurs reçues du cloud.
+        if (name !== i.shownName) c.name = name;
+        if (phone !== i.shownPhone) c.phone = phone;
         if (photo) { c.photo = photo; c.newPhoto = true; }
+        const birthday = i.birthday.value;
+        if (birthday !== i.shownBirthday) {
+          if (birthday) data.birthdays[i.slot] = birthday; else delete data.birthdays[i.slot];
+          touch('birthdays');
+        }
+        i.shownBirthday = i.birthday.value = data.birthdays[i.slot] || '';
+        i.isNew = false; i.shownName = i.name.value = c.name; i.shownPhone = i.phone.value = c.phone;
+        i.heading.textContent = c.name; i.file.value = '';
       }
-      inputs.forEach(i => { i.file.value = ''; });
-      data.dirty.contacts = true;
+      touch('contacts');
+      listContactActions();
       await save();
     } catch (e) { report('Enregistrement impossible : ' + errorText(e)); }
     finally { b.disabled = false; }
@@ -462,6 +634,16 @@ function settings() {
   $('checkUpdate').onclick = () => window.DavidUpdate.check();
   $('installUpdate').onclick = () => window.DavidUpdate.install();
   if (window.DavidUpdate.ready) window.DavidUpdate.ready();
+}
+
+// Boutons d'appel et sonneries des réglages, reconstruits quand la liste change.
+function listContactActions() {
+  for (const id of ['signals', 'owner', 'tunes']) $(id).replaceChildren();
+  for (const c of data.contacts) {
+    $('signals').append(button(`📞 ${c.name} : j’ai essayé de t’appeler`, () => sendSignal(c.slot, c.name)));
+    $('signals').append(button(`📹 ${c.name} : appel vidéo`, () => startCall(c.slot, c.name)));
+  }
+  initRingSettings();
 }
 
 let caregiverTaps = 0, caregiverTapTimer;
@@ -474,12 +656,16 @@ document.querySelector('header h1').addEventListener('click', () => {
 
 // --- YouTube ---
 function parseYouTube(text) {
+  // Accepte aussi un lien sans « https:// » ou collé avec du texte autour (titre partagé…).
+  const found = text.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\/[^\s<>"']*/i);
+  if (!found) return null;
   let url;
-  try { url = new URL(text.trim()); } catch { return null; }
+  try { url = new URL(/^https?:/i.test(found[0]) ? found[0] : 'https://' + found[0]); } catch { return null; }
   const host = url.hostname.replace(/^(www|m|music)\./, '');
   let video = null;
-  if (host === 'youtu.be') video = url.pathname.slice(1);
-  else if (host === 'youtube.com') video = url.searchParams.get('v') || url.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
+  if (host === 'youtu.be') video = url.pathname.split('/')[1];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com')
+    video = url.searchParams.get('v') || url.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/]+)/)?.[1];
   else return null;
   if (video && /^[\w-]{11}$/.test(video)) return { video };
   const list = url.searchParams.get('list');
@@ -493,7 +679,7 @@ function listMedia() {
     row.append(el('span', (m.kind === 'musique' ? '🎵 ' : '▶️ ') + m.title), button('Supprimer', async () => {
       if (!confirm(`Supprimer « ${m.title} » ?`)) return;
       data.media = data.media.filter((_, i) => i !== index);
-      data.dirty.media = true;
+      touch('media');
       listMedia();
       await save();
     }));
@@ -543,6 +729,9 @@ $('music').onclick = () => {
   f.onchange = () => { if (f.files[0]) { a.src = URL.createObjectURL(f.files[0]); a.play().catch(() => {}); } };
   $('content').append(f, a);
 };
+// S'ouvre hors de DavidOff (application YouTube Music si l'appareil la propose).
+$('ytmusic').onclick = () => window.open('https://music.youtube.com/', '_blank', 'noopener');
+$('birthdays').onclick = showBirthdays;
 $('videos').onclick = () => {
   if (!showMedia('video', 'Vidéos')) $('content').append(el('p', 'Aucune vidéo pour le moment.'));
 };
@@ -562,6 +751,8 @@ $('video').onclick = () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && user && !$('home').hidden) sync().then(checkSignals);
 });
+// Au retour d'Internet, les modifications en attente partent toutes seules.
+window.addEventListener('online', () => { if (user && isDirty()) sync(); });
 setInterval(() => { if (!$('home').hidden) checkSignals().catch(() => {}); }, 60000);
 
 applyDisplay();
