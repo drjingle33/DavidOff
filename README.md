@@ -46,3 +46,11 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 - Le bouton Réglages n'est plus affiché à l'utilisateur.
 - L'accompagnant ouvre les réglages en touchant rapidement 5 fois le titre DavidOff.
 - Correction de l'affichage du bouton d'installation d'une mise à jour déjà en attente.
+
+
+## V1.2.0 — enregistrement et fond d'écran
+- Noms, numéros, photos, accueil et fond d'écran sont enregistrés sur l'appareil, même sans connexion.
+- Ils sont partagés entre appareils seulement après connexion au même compte Supabase.
+- Une modification faite hors connexion n'est pas écrasée : « Enregistrer et synchroniser » l'envoie, « Récupérer depuis le cloud » l'abandonne.
+- La synchronisation est relancée à l'ouverture et au retour sur l'accueil de l'application.
+- Aucune modification SQL nécessaire si supabase/schema.sql a déjà été exécuté en entier.

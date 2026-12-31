@@ -1,4 +1,414 @@
 'use strict';
-const $=id=>document.getElementById(id);const defaults=['Maman','Papa','Ma sœur','Mon frère'].map((name,i)=>({slot:i+1,name,phone:'',photo_path:null}));let contacts=defaults.map(x=>({...x})),client=null,user=null,photoURLs=[],camera=null;const defaultGreeting='Bonjour David, que veux-tu faire ?';let greeting=defaultGreeting;const configKey='davidoff-config-v1';const defaultConfig={url:'',key:'sb_publishable_BmHeQE0ej0d5WQIU41hOWg_MNJFOn88'};const setStatus=t=>{$('status').textContent=t};const cloud=t=>{if($('cloudStatus'))$('cloudStatus').textContent=t};const errorText=e=>e?.message||String(e);const el=(tag,text)=>{let n=document.createElement(tag);if(text)n.textContent=text;return n};const clearPhotos=()=>{photoURLs.forEach(URL.revokeObjectURL);photoURLs=[]};function show(id){$('home').hidden=id!=='home';$('page').hidden=id==='home';if(id!=='home')$('content').replaceChildren();window.scrollTo(0,0)}function title(t){$('content').append(el('h2',t))}function stopCamera(){camera?.getTracks().forEach(t=>t.stop());camera=null}async function loadPhotos(){photoURLs.forEach(URL.revokeObjectURL);photoURLs=[];contacts.forEach(c=>delete c.photoURL);for(const c of contacts){if(!c.photo_path||!client||!user)continue;const {data,error}=await client.storage.from('davidoff-private').download(c.photo_path);if(!error&&data)c.photoURL=URL.createObjectURL(data);if(c.photoURL)photoURLs.push(c.photoURL)}}function render(){const root=$('contacts');root.replaceChildren();contacts.forEach(c=>{let b=el('button');b.className='contact';if(c.photoURL){let img=el('img');img.src=c.photoURL;img.alt='';b.append(img)}else{let p=el('div','👤');p.className='placeholder';p.setAttribute('aria-hidden','true');b.append(p)}b.append(el('span',c.name));b.onclick=()=>{if(c.phone)location.href='tel:'+c.phone;else setStatus('Numéro non configuré.')};root.append(b)})}function config(){try{return JSON.parse(localStorage.getItem(configKey)||'null')||defaultConfig}catch{return null}}function initClient(){let cfg=config();if(!cfg?.url||!cfg?.key||!window.supabase)return false;try{client=window.supabase.createClient(cfg.url,cfg.key);return true}catch{return false}}async function sync(){if(!client||!user){cloud('Connectez-vous pour synchroniser.');return false}const currentClient=client,currentUser=user;try{const {data,error}=await currentClient.from('davidoff_contacts').select('slot,name,phone,photo_path').order('slot');if(error)throw error;const prefs=await currentClient.from('davidoff_settings').select('greeting').maybeSingle();if(prefs.error)throw prefs.error;if(client!==currentClient||user?.id!==currentUser.id)return false;greeting=prefs.data?.greeting||defaultGreeting;$('greeting').textContent=greeting;contacts=defaults.map(d=>({...d,...(data.find(x=>x.slot===d.slot)||{})}));await loadPhotos();if(client!==currentClient||user?.id!==currentUser.id){clearPhotos();return false}render();cloud('Contacts synchronisés.');setStatus('Contacts synchronisés.');return true}catch(e){cloud('Synchronisation impossible : '+errorText(e));setStatus('Synchronisation impossible.');return false}}async function session(){if(!client)return;const {data,error}=await client.auth.getSession();if(error)throw error;user=data.session?.user||null;await sync();}function button(t,fn){let b=el('button',t);b.type='button';b.onclick=fn;return b}function field(label,type,value=''){let l=el('label',label),i=el('input');i.type=type;i.value=value;l.append(i);return [l,i]}async function compress(file){if(!file.type.startsWith('image/'))throw Error('Choisissez une image.');const bitmap=await createImageBitmap(file);try{const s=Math.min(bitmap.width,bitmap.height),canvas=document.createElement('canvas');canvas.width=400;canvas.height=400;canvas.getContext('2d').drawImage(bitmap,(bitmap.width-s)/2,(bitmap.height-s)/2,s,s,0,0,400,400);return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Conversion impossible')),'image/jpeg',.85))}finally{bitmap.close()}}function settings(){stopCamera();show('settings');$('content').append($('settingsTemplate').content.cloneNode(true));const cfg=config();if(cfg){$('url').value=cfg.url;$('key').value=cfg.key}$('configure').onclick=async()=>{try{const url=new URL($('url').value.trim());if(url.protocol!=='https:'||!url.hostname.endsWith('.supabase.co')||url.pathname!=='/'||url.search||url.hash)throw Error('Adresse Supabase invalide.');const key=$('key').value.trim();if(!key.startsWith('sb_publishable_')&&!key.startsWith('eyJ'))throw Error('Clé publique invalide.');if(client&&user)await client.auth.signOut();localStorage.setItem(configKey,JSON.stringify({url:url.origin,key}));client=null;user=null;if(!initClient())throw Error('Bibliothèque Supabase indisponible. Rechargez en ligne.');await session();settings();cloud('Configuration enregistrée. Connectez-vous.')}catch(e){cloud(errorText(e))}};$('login').hidden=!!user;$('logout').hidden=!user;$('login').onsubmit=async e=>{e.preventDefault();if(!client){cloud('Configurez Supabase et rechargez en ligne.');return}try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await session();settings();cloud('Connecté. Contacts récupérés.')}catch(err){cloud(errorText(err))}};$('logout').onclick=async()=>{if(client)await client.auth.signOut();user=null;greeting=defaultGreeting;$('greeting').textContent=greeting;contacts=defaults.map(x=>({...x}));clearPhotos();render();settings();cloud('Déconnecté.');};$('refresh').onclick=async()=>{if(await sync()){settings();cloud('Contacts récupérés.');}};$('greetingInput').value=greeting;$('saveGreeting').onclick=async()=>{if(!client||!user){cloud('Connectez-vous avant de sauvegarder.');return}const value=$('greetingInput').value.trim();if(!value){cloud('Le message ne peut pas être vide.');return}const {error}=await client.from('davidoff_settings').upsert({owner_id:user.id,greeting:value,updated_at:new Date().toISOString()});if(error){cloud(errorText(error));return}greeting=value;$('greeting').textContent=value;cloud('Message synchronisé.');};const edit=$('editContacts');contacts.forEach(c=>{let a=el('article');let [nl,ni]=field('Nom','text',c.name),[pl,pi]=field('Téléphone','tel',c.phone),[fl,fi]=field('Nouvelle photo','file');ni.maxLength=60;pi.maxLength=40;fi.accept='image/*';a.append(el('h4','Contact '+c.slot),nl,pl,fl);edit.append(a);c.nameInput=ni;c.phoneInput=pi;c.fileInput=fi});$('saveContacts').onclick=async()=>{if(!client||!user){cloud('Connectez-vous avant de sauvegarder.');return}const b=$('saveContacts');b.disabled=true;const uploaded=[];try{for(const c of contacts){const name=c.nameInput.value.trim();if(!name)throw Error('Un nom est obligatoire.');if(c.fileInput.files[0]){const blob=await compress(c.fileInput.files[0]);const path=user.id+'/'+crypto.randomUUID()+'.jpg';const {error}=await client.storage.from('davidoff-private').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;uploaded.push(path);c.newPath=path}}const rows=contacts.map(c=>({owner_id:user.id,slot:c.slot,name:c.nameInput.value.trim(),phone:c.phoneInput.value.trim(),photo_path:c.newPath||c.photo_path,updated_at:new Date().toISOString()}));const old=contacts.filter(c=>c.newPath&&c.photo_path).map(c=>c.photo_path);const {error}=await client.from('davidoff_contacts').upsert(rows,{onConflict:'owner_id,slot'});if(error)throw error;uploaded.length=0;await sync();if(old.length){const {error:cleanup}=await client.storage.from('davidoff-private').remove(old);if(cleanup)console.warn('Anciennes photos non supprimées',cleanup)}settings();cloud('Enregistré et synchronisé.')}catch(e){// Conserver les objets en cas de réponse réseau ambiguë : la base a peut-être déjà été enregistrée.
-contacts.forEach(c=>delete c.newPath);cloud('Enregistrement impossible : '+errorText(e))}finally{b.disabled=false}};$('checkUpdate').onclick=()=>window.DavidUpdate.check();$('installUpdate').onclick=()=>window.DavidUpdate.install();if(window.DavidUpdate.ready)window.DavidUpdate.ready();}
-let caregiverTaps=0,caregiverTapTimer;const appTitle=document.querySelector('header h1');appTitle.addEventListener('click',()=>{caregiverTaps++;clearTimeout(caregiverTapTimer);if(caregiverTaps>=5){caregiverTaps=0;settings();return}caregiverTapTimer=setTimeout(()=>caregiverTaps=0,1800)});$('back').onclick=()=>{stopCamera();show('home');render()};$('music').onclick=()=>{show('music');title('Musique');let f=el('input');f.type='file';f.accept='audio/*';let a=el('audio');a.controls=true;f.onchange=()=>{if(f.files[0]){a.src=URL.createObjectURL(f.files[0]);a.play().catch(()=>{})}};$('content').append(f,a)};$('games').onclick=()=>{show('games');title('Jeu des paires');let values=['🐱','🐱','🐶','🐶','🌳','🌳'].sort(()=>Math.random()-.5),open=[],matched=0;values.forEach(v=>{let b=button('❓',()=>{if(open.length>=2||b.disabled)return;b.textContent=v;b.disabled=true;open.push([b,v]);if(open.length===2){if(open[0][1]===open[1][1]){open=[];matched+=2;if(matched===6)$('content').append(el('p','Bravo !'))}else setTimeout(()=>{open.forEach(([x])=>{x.textContent='❓';x.disabled=false});open=[]},700)}});$('content').append(b)})};$('video').onclick=()=>{show('video');title('Caméra locale – test');let v=el('video');v.autoplay=true;v.playsInline=true;let b=button('Activer la caméra',async()=>{try{camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});v.srcObject=camera}catch{setStatus('Caméra indisponible ou autorisation refusée.')}});$('content').append(b,v)};render();if(initClient())session().catch(e=>setStatus('Connexion impossible : '+errorText(e)));else setStatus('Mode local – configurez Supabase dans les réglages.');
+const $ = id => document.getElementById(id);
+const configKey = 'davidoff-config-v1';
+const dataKey = 'davidoff-data-v1';
+const bucket = 'davidoff-private';
+const defaultConfig = { url: '', key: 'sb_publishable_BmHeQE0ej0d5WQIU41hOWg_MNJFOn88' };
+const defaultGreeting = 'Bonjour David, que veux-tu faire ?';
+const defaultContacts = () => ['Maman', 'Papa', 'Ma sœur', 'Mon frère']
+  .map((name, i) => ({ slot: i + 1, name, phone: '', photo_path: null, photo: null, newPhoto: false }));
+const emptyData = () => ({
+  contacts: defaultContacts(), greeting: defaultGreeting,
+  wallpaper: null, wallpaperName: null,
+  dirty: { contacts: false, greeting: false, wallpaper: false }
+});
+
+let client = null, user = null, camera = null, busy = false;
+let data = loadData();
+
+// --- Stockage sur l'appareil (fonctionne même sans connexion) ---
+function loadData() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(dataKey) || 'null');
+    return saved ? { ...emptyData(), ...saved } : emptyData();
+  } catch { return emptyData(); }
+}
+function persist() {
+  try { localStorage.setItem(dataKey, JSON.stringify(data)); return true; }
+  catch { return false; }
+}
+const isDirty = () => Object.values(data.dirty).some(Boolean);
+
+// --- Affichage ---
+const errorText = e => e?.message || String(e);
+const setStatus = t => { $('status').textContent = t; };
+function report(t) {
+  setStatus(t);
+  for (const id of ['cloudStatus', 'saveStatus']) if ($(id)) $(id).textContent = t;
+}
+function el(tag, text) { const n = document.createElement(tag); if (text) n.textContent = text; return n; }
+function button(text, fn) { const b = el('button', text); b.type = 'button'; b.onclick = fn; return b; }
+function field(label, type, value = '') {
+  const l = el('label', label), i = el('input');
+  i.type = type; if (type !== 'file') i.value = value;
+  l.append(i); return [l, i];
+}
+function render() {
+  $('greeting').textContent = data.greeting;
+  document.body.classList.toggle('has-wallpaper', !!data.wallpaper);
+  document.body.style.backgroundImage = data.wallpaper ? `url("${data.wallpaper}")` : '';
+  const root = $('contacts');
+  root.replaceChildren();
+  data.contacts.forEach(c => {
+    const b = el('button'); b.className = 'contact';
+    if (c.photo) { const img = el('img'); img.src = c.photo; img.alt = ''; b.append(img); }
+    else { const p = el('div', '👤'); p.className = 'placeholder'; p.setAttribute('aria-hidden', 'true'); b.append(p); }
+    b.append(el('span', c.name));
+    b.onclick = () => { if (c.phone) location.href = 'tel:' + c.phone; else setStatus('Numéro non configuré.'); };
+    root.append(b);
+  });
+}
+function show(id) {
+  $('home').hidden = id !== 'home';
+  $('page').hidden = id === 'home';
+  if (id !== 'home') $('content').replaceChildren();
+  window.scrollTo(0, 0);
+}
+
+// --- Images ---
+const toDataURL = blob => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(r.result);
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
+const toBlob = async dataURL => (await fetch(dataURL)).blob();
+async function compress(file, maxSide, square) {
+  if (!file.type.startsWith('image/')) throw Error('Choisissez une image.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    let sx = 0, sy = 0, sw = bitmap.width, sh = bitmap.height;
+    if (square) {
+      sw = sh = Math.min(sw, sh);
+      sx = (bitmap.width - sw) / 2; sy = (bitmap.height - sh) / 2;
+      canvas.width = canvas.height = maxSide;
+    } else {
+      const scale = Math.min(1, maxSide / Math.max(sw, sh));
+      canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale);
+    }
+    canvas.getContext('2d').drawImage(bitmap, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .8);
+  } finally { bitmap.close(); }
+}
+
+// --- Synchronisation ---
+function config() {
+  try { return JSON.parse(localStorage.getItem(configKey) || 'null') || defaultConfig; }
+  catch { return defaultConfig; }
+}
+function initClient() {
+  const cfg = config();
+  if (!cfg.url || !cfg.key || !window.supabase) return false;
+  try { client = window.supabase.createClient(cfg.url, cfg.key); return true; }
+  catch { return false; }
+}
+function offlineReason() {
+  if (!config().url) return 'adresse du projet Supabase non renseignée';
+  if (!client) return 'bibliothèque Supabase indisponible (vérifiez Internet)';
+  if (!user) return 'vous n’êtes pas connecté';
+  return '';
+}
+
+// Envoie vers le cloud ce qui a été modifié sur cet appareil.
+async function push() {
+  if (data.dirty.contacts) {
+    const old = [];
+    for (const c of data.contacts) {
+      if (!c.newPhoto) continue;
+      const path = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await client.storage.from(bucket).upload(path, await toBlob(c.photo), { contentType: 'image/jpeg' });
+      if (error) throw error;
+      if (c.photo_path) old.push(c.photo_path);
+      c.photo_path = path; c.newPhoto = false;
+    }
+    const rows = data.contacts.map(c => ({
+      owner_id: user.id, slot: c.slot, name: c.name, phone: c.phone,
+      photo_path: c.photo_path, updated_at: new Date().toISOString()
+    }));
+    const { error } = await client.from('davidoff_contacts').upsert(rows, { onConflict: 'owner_id,slot' });
+    if (error) throw error;
+    data.dirty.contacts = false; persist();
+    if (old.length) await client.storage.from(bucket).remove(old);
+  }
+  if (data.dirty.greeting) {
+    const { error } = await client.from('davidoff_settings')
+      .upsert({ owner_id: user.id, greeting: data.greeting, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    data.dirty.greeting = false; persist();
+  }
+  if (data.dirty.wallpaper) {
+    const old = await listWallpapers();
+    let name = null;
+    if (data.wallpaper) {
+      name = `wallpaper-${Date.now()}.jpg`;
+      const { error } = await client.storage.from(bucket).upload(`${user.id}/${name}`, await toBlob(data.wallpaper), { contentType: 'image/jpeg' });
+      if (error) throw error;
+    }
+    if (old.length) {
+      const { error } = await client.storage.from(bucket).remove(old.map(n => `${user.id}/${n}`));
+      if (error) throw error;
+    }
+    data.wallpaperName = name; data.dirty.wallpaper = false; persist();
+  }
+}
+
+async function listWallpapers() {
+  const { data: files, error } = await client.storage.from(bucket).list(user.id, { limit: 100, search: 'wallpaper-' });
+  if (error) throw error;
+  return files.map(f => f.name).filter(n => n.startsWith('wallpaper-')).sort();
+}
+async function download(path) {
+  const { data: blob, error } = await client.storage.from(bucket).download(path);
+  if (error) throw error;
+  return toDataURL(blob);
+}
+
+// Récupère le cloud, sans écraser les modifications locales pas encore envoyées.
+async function pull() {
+  const warnings = [];
+  if (!data.dirty.contacts) {
+    const { data: rows, error } = await client.from('davidoff_contacts').select('slot,name,phone,photo_path').order('slot');
+    if (error) throw error;
+    if (rows.length) {
+      const next = [];
+      for (const d of defaultContacts()) {
+        const c = { ...d, ...(rows.find(x => x.slot === d.slot) || {}) };
+        const before = data.contacts.find(x => x.slot === c.slot);
+        if (c.photo_path) {
+          if (before?.photo_path === c.photo_path && before.photo) c.photo = before.photo;
+          else try { c.photo = await download(c.photo_path); } catch { warnings.push('photo de ' + c.name); }
+        }
+        next.push(c);
+      }
+      if (!data.dirty.contacts) data.contacts = next;
+    }
+  }
+  // Un problème d'accueil ou de fond d'écran ne doit pas bloquer les contacts.
+  try {
+    const { data: row, error } = await client.from('davidoff_settings').select('greeting').maybeSingle();
+    if (error) throw error;
+    if (!data.dirty.greeting && row?.greeting) data.greeting = row.greeting;
+  } catch { warnings.push('message d’accueil'); }
+  try {
+    const name = (await listWallpapers()).pop() || null;
+    if (!data.dirty.wallpaper && (name !== data.wallpaperName || (name && !data.wallpaper))) {
+      data.wallpaper = name ? await download(`${user.id}/${name}`) : null;
+      data.wallpaperName = name;
+    }
+  } catch { warnings.push('fond d’écran'); }
+  return warnings;
+}
+
+async function sync({ send = false } = {}) {
+  const reason = offlineReason();
+  if (reason) { report(`Pas de synchronisation : ${reason}.`); return false; }
+  if (busy) { report('Synchronisation déjà en cours, réessayez dans un instant.'); return false; }
+  busy = true;
+  try {
+    if (send) await push();
+    const warnings = await pull();
+    persist(); render();
+    if (isDirty()) report('Des modifications de cet appareil ne sont pas encore envoyées. Utilisez « Enregistrer et synchroniser ».');
+    else report(warnings.length ? 'Synchronisé, sauf : ' + warnings.join(', ') + '.' : 'Synchronisé.');
+    return true;
+  } catch (e) {
+    report('Synchronisation impossible : ' + errorText(e));
+    return false;
+  } finally { busy = false; }
+}
+
+// Enregistre sur l'appareil, puis envoie au cloud si possible.
+async function save() {
+  const stored = persist();
+  render();
+  if (!stored) report('Attention : ce navigateur refuse l’enregistrement sur l’appareil.');
+  const reason = offlineReason();
+  if (reason) {
+    if (stored) report(`Enregistré sur cet appareil seulement : ${reason}. Les autres appareils ne le verront pas.`);
+    return;
+  }
+  report('Envoi en cours…');
+  await sync({ send: true });
+}
+
+async function session() {
+  if (!client) return;
+  const { data: auth, error } = await client.auth.getSession();
+  if (error) throw error;
+  user = auth.session?.user || null;
+  if (user) await sync();
+  else setStatus('Non connecté : modifications non partagées.');
+}
+
+// --- Réglages accompagnant ---
+function settings() {
+  stopCamera();
+  show('settings');
+  $('content').append($('settingsTemplate').content.cloneNode(true));
+  const cfg = config();
+  $('url').value = cfg.url;
+  $('key').value = cfg.key;
+  $('login').hidden = !!user;
+  $('logout').hidden = !user;
+  const reason = offlineReason();
+  $('cloudStatus').textContent = reason ? `Non synchronisé : ${reason}.` : 'Connecté.';
+
+  $('configure').onclick = async () => {
+    try {
+      const url = new URL($('url').value.trim());
+      if (url.protocol !== 'https:' || !url.hostname.endsWith('.supabase.co')) throw Error('Adresse Supabase invalide.');
+      const key = $('key').value.trim();
+      if (!key.startsWith('sb_publishable_') && !key.startsWith('eyJ')) throw Error('Clé publique invalide.');
+      localStorage.setItem(configKey, JSON.stringify({ url: url.origin, key }));
+      client = null; user = null;
+      if (!initClient()) throw Error('Bibliothèque Supabase indisponible. Rechargez en ligne.');
+      await session();
+      settings();
+      report(user ? 'Configuration enregistrée. Session conservée.' : 'Configuration enregistrée. Connectez-vous.');
+    } catch (e) { report(errorText(e)); }
+  };
+  $('login').onsubmit = async e => {
+    e.preventDefault();
+    if (!client) { report('Enregistrez d’abord la configuration Supabase (en ligne).'); return; }
+    try {
+      const { error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      if (error) throw error;
+      await session();
+      const message = $('status').textContent;
+      settings();
+      report('Connecté. ' + message);
+    } catch (err) { report(errorText(err)); }
+  };
+  $('logout').onclick = async () => {
+    if (client) await client.auth.signOut();
+    user = null;
+    if (!isDirty()) { data = emptyData(); persist(); }
+    render(); settings();
+    report('Déconnecté.');
+  };
+  $('refresh').onclick = async () => {
+    if (offlineReason()) { await sync(); return; }
+    if (isDirty() && !confirm('Remplacer les modifications non envoyées de cet appareil par celles du cloud ?')) return;
+    data.dirty = emptyData().dirty;
+    data.wallpaperName = null;
+    if (await sync()) { const message = $('status').textContent; settings(); report(message); }
+  };
+
+  $('greetingInput').value = data.greeting;
+  $('saveGreeting').onclick = async () => {
+    const value = $('greetingInput').value.trim();
+    if (!value) { report('Le message ne peut pas être vide.'); return; }
+    data.greeting = value; data.dirty.greeting = true;
+    await save();
+  };
+
+  $('saveWallpaper').onclick = async () => {
+    const file = $('wallpaperInput').files[0];
+    if (!file) { report('Choisissez d’abord une image.'); return; }
+    try {
+      data.wallpaper = await compress(file, 1600, false);
+      data.dirty.wallpaper = true;
+      await save();
+    } catch (e) { report('Image illisible : ' + errorText(e)); }
+  };
+  $('removeWallpaper').onclick = async () => {
+    data.wallpaper = null; data.dirty.wallpaper = true;
+    await save();
+  };
+
+  const inputs = data.contacts.map(c => {
+    const article = el('article');
+    const [nameLabel, name] = field('Nom', 'text', c.name);
+    const [phoneLabel, phone] = field('Téléphone', 'tel', c.phone);
+    const [fileLabel, file] = field('Nouvelle photo', 'file');
+    name.maxLength = 60; phone.maxLength = 40; file.accept = 'image/*';
+    article.append(el('h4', 'Contact ' + c.slot), nameLabel, phoneLabel, fileLabel);
+    $('editContacts').append(article);
+    return { slot: c.slot, name, phone, file };
+  });
+  $('saveContacts').onclick = async () => {
+    const b = $('saveContacts');
+    b.disabled = true;
+    try {
+      const changes = [];
+      for (const i of inputs) {
+        const name = i.name.value.trim();
+        if (!name) throw Error('Un nom est obligatoire.');
+        const photo = i.file.files[0] ? await compress(i.file.files[0], 400, true) : null;
+        changes.push({ slot: i.slot, name, phone: i.phone.value.trim(), photo });
+      }
+      for (const { slot, name, phone, photo } of changes) {
+        const c = data.contacts.find(x => x.slot === slot);
+        c.name = name; c.phone = phone;
+        if (photo) { c.photo = photo; c.newPhoto = true; }
+      }
+      inputs.forEach(i => { i.file.value = ''; });
+      data.dirty.contacts = true;
+      await save();
+    } catch (e) { report('Enregistrement impossible : ' + errorText(e)); }
+    finally { b.disabled = false; }
+  };
+
+  $('checkUpdate').onclick = () => window.DavidUpdate.check();
+  $('installUpdate').onclick = () => window.DavidUpdate.install();
+  if (window.DavidUpdate.ready) window.DavidUpdate.ready();
+}
+
+let caregiverTaps = 0, caregiverTapTimer;
+document.querySelector('header h1').addEventListener('click', () => {
+  caregiverTaps++;
+  clearTimeout(caregiverTapTimer);
+  if (caregiverTaps >= 5) { caregiverTaps = 0; settings(); return; }
+  caregiverTapTimer = setTimeout(() => caregiverTaps = 0, 1800);
+});
+
+// --- Activités ---
+function title(t) { $('content').append(el('h2', t)); }
+function stopCamera() { camera?.getTracks().forEach(t => t.stop()); camera = null; }
+$('back').onclick = () => { stopCamera(); show('home'); render(); };
+$('music').onclick = () => {
+  show('music'); title('Musique');
+  const f = el('input'); f.type = 'file'; f.accept = 'audio/*';
+  const a = el('audio'); a.controls = true;
+  f.onchange = () => { if (f.files[0]) { a.src = URL.createObjectURL(f.files[0]); a.play().catch(() => {}); } };
+  $('content').append(f, a);
+};
+$('games').onclick = () => {
+  show('games'); title('Jeu des paires');
+  const values = ['🐱', '🐱', '🐶', '🐶', '🌳', '🌳'].sort(() => Math.random() - .5);
+  let open = [], matched = 0;
+  values.forEach(v => {
+    const b = button('❓', () => {
+      if (open.length >= 2 || b.disabled) return;
+      b.textContent = v; b.disabled = true; open.push([b, v]);
+      if (open.length === 2) {
+        if (open[0][1] === open[1][1]) {
+          open = []; matched += 2;
+          if (matched === 6) $('content').append(el('p', 'Bravo !'));
+        } else setTimeout(() => { open.forEach(([x]) => { x.textContent = '❓'; x.disabled = false; }); open = []; }, 700);
+      }
+    });
+    $('content').append(b);
+  });
+};
+$('video').onclick = () => {
+  show('video'); title('Caméra locale – test');
+  const v = el('video'); v.autoplay = true; v.playsInline = true;
+  const b = button('Activer la caméra', async () => {
+    try {
+      camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      v.srcObject = camera;
+    } catch { setStatus('Caméra indisponible ou autorisation refusée.'); }
+  });
+  $('content').append(b, v);
+};
+
+// Au retour dans l'application, on récupère les changements faits ailleurs.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && user && !$('home').hidden) sync();
+});
+
+render();
+if (initClient()) session().catch(e => setStatus('Connexion impossible : ' + errorText(e)));
+else setStatus('Non synchronisé – configurez Supabase dans les réglages.');
