@@ -54,3 +54,9 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 - Une modification faite hors connexion n'est pas écrasée : « Enregistrer et synchroniser » l'envoie, « Récupérer depuis le cloud » l'abandonne.
 - La synchronisation est relancée à l'ouverture et au retour sur l'accueil de l'application.
 - Aucune modification SQL nécessaire si supabase/schema.sql a déjà été exécuté en entier.
+- Les mises à jour s'installent automatiquement (l'application se recharge seule), sans bouton à toucher.
+
+## V1.3.0 — voile du fond d'écran, vidéos et musique YouTube
+- Exécuter une fois supabase/mise-a-jour-1.3.sql dans le SQL Editor.
+- Réglages : coller un lien YouTube, donner un nom, choisir Musique ou Vidéos, puis Ajouter.
+- YouTube nécessite Internet ; certaines vidéos interdisent la lecture intégrée et des publicités peuvent apparaître.

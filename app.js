@@ -9,8 +9,8 @@ const defaultContacts = () => ['Maman', 'Papa', 'Ma sœur', 'Mon frère']
   .map((name, i) => ({ slot: i + 1, name, phone: '', photo_path: null, photo: null, newPhoto: false }));
 const emptyData = () => ({
   contacts: defaultContacts(), greeting: defaultGreeting,
-  wallpaper: null, wallpaperName: null,
-  dirty: { contacts: false, greeting: false, wallpaper: false }
+  wallpaper: null, wallpaperName: null, veil: 60, media: [],
+  dirty: { contacts: false, greeting: false, wallpaper: false, veil: false, media: false }
 });
 
 let client = null, user = null, camera = null, busy = false;
@@ -43,10 +43,15 @@ function field(label, type, value = '') {
   i.type = type; if (type !== 'file') i.value = value;
   l.append(i); return [l, i];
 }
+function applyWallpaper(veil) {
+  const v = veil / 100;
+  $('wallpaper').style.backgroundImage = data.wallpaper
+    ? `linear-gradient(rgba(255,255,255,${v}),rgba(255,255,255,${v})),url("${data.wallpaper}")` : '';
+}
 function render() {
   $('greeting').textContent = data.greeting;
   document.body.classList.toggle('has-wallpaper', !!data.wallpaper);
-  document.body.style.backgroundImage = data.wallpaper ? `url("${data.wallpaper}")` : '';
+  applyWallpaper(data.veil);
   const root = $('contacts');
   root.replaceChildren();
   data.contacts.forEach(c => {
@@ -61,7 +66,7 @@ function render() {
 function show(id) {
   $('home').hidden = id !== 'home';
   $('page').hidden = id === 'home';
-  if (id !== 'home') $('content').replaceChildren();
+  $('content').replaceChildren(); // arrête aussi la vidéo ou la musique en cours
   window.scrollTo(0, 0);
 }
 
@@ -137,6 +142,13 @@ async function push() {
     if (error) throw error;
     data.dirty.greeting = false; persist();
   }
+  for (const key of ['veil', 'media']) {
+    if (!data.dirty[key]) continue;
+    const { error } = await client.from('davidoff_settings')
+      .upsert({ owner_id: user.id, [key]: data[key], updated_at: new Date().toISOString() });
+    if (error) throw Error(`${error.message} — avez-vous exécuté supabase/mise-a-jour-1.3.sql ?`);
+    data.dirty[key] = false; persist();
+  }
   if (data.dirty.wallpaper) {
     const old = await listWallpapers();
     let name = null;
@@ -186,9 +198,12 @@ async function pull() {
   }
   // Un problème d'accueil ou de fond d'écran ne doit pas bloquer les contacts.
   try {
-    const { data: row, error } = await client.from('davidoff_settings').select('greeting').maybeSingle();
+    const { data: row, error } = await client.from('davidoff_settings').select('*').maybeSingle();
     if (error) throw error;
     if (!data.dirty.greeting && row?.greeting) data.greeting = row.greeting;
+    if (row && row.media === undefined) warnings.push('vidéos et voile (SQL 1.3 non exécuté)');
+    if (!data.dirty.veil && typeof row?.veil === 'number') data.veil = row.veil;
+    if (!data.dirty.media && Array.isArray(row?.media)) data.media = row.media;
   } catch { warnings.push('message d’accueil'); }
   try {
     const name = (await listWallpapers()).pop() || null;
@@ -317,6 +332,27 @@ function settings() {
     await save();
   };
 
+  $('veilInput').value = data.veil;
+  $('veilInput').oninput = () => applyWallpaper(Number($('veilInput').value));
+  $('veilInput').onchange = async () => {
+    data.veil = Number($('veilInput').value); data.dirty.veil = true;
+    await save();
+  };
+
+  listMedia();
+  $('addMedia').onclick = async () => {
+    const link = parseYouTube($('mediaUrl').value);
+    const name = $('mediaTitle').value.trim();
+    if (!link) { $('mediaStatus').textContent = 'Lien YouTube non reconnu.'; return; }
+    if (!name) { $('mediaStatus').textContent = 'Donnez un nom.'; return; }
+    data.media = [...data.media, { title: name, kind: $('mediaKind').value, ...link }];
+    data.dirty.media = true;
+    $('mediaUrl').value = ''; $('mediaTitle').value = '';
+    listMedia();
+    await save();
+    if ($('mediaStatus')) $('mediaStatus').textContent = 'Ajouté. ' + $('status').textContent;
+  };
+
   const inputs = data.contacts.map(c => {
     const article = el('article');
     const [nameLabel, name] = field('Nom', 'text', c.name);
@@ -363,16 +399,79 @@ document.querySelector('header h1').addEventListener('click', () => {
   caregiverTapTimer = setTimeout(() => caregiverTaps = 0, 1800);
 });
 
+// --- YouTube ---
+function parseYouTube(text) {
+  let url;
+  try { url = new URL(text.trim()); } catch { return null; }
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  let video = null;
+  if (host === 'youtu.be') video = url.pathname.slice(1);
+  else if (host === 'youtube.com') video = url.searchParams.get('v') || url.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
+  else return null;
+  if (video && /^[\w-]{11}$/.test(video)) return { video };
+  const list = url.searchParams.get('list');
+  return list && /^[\w-]+$/.test(list) ? { list } : null;
+}
+function listMedia() {
+  const root = $('mediaList');
+  root.replaceChildren();
+  data.media.forEach((m, index) => {
+    const row = el('article');
+    row.append(el('span', (m.kind === 'musique' ? '🎵 ' : '▶️ ') + m.title), button('Supprimer', async () => {
+      if (!confirm(`Supprimer « ${m.title} » ?`)) return;
+      data.media = data.media.filter((_, i) => i !== index);
+      data.dirty.media = true;
+      listMedia();
+      await save();
+    }));
+    root.append(row);
+  });
+}
+function showMedia(kind, heading) {
+  show(kind);
+  title(heading);
+  const player = el('div'), grid = el('div');
+  grid.className = 'tiles';
+  const items = data.media.filter(m => m.kind === kind);
+  items.forEach(m => {
+    const b = button('', () => {
+      const frame = el('iframe');
+      const query = 'autoplay=1&rel=0&playsinline=1';
+      frame.src = 'https://www.youtube-nocookie.com/embed/' +
+        (m.video ? `${encodeURIComponent(m.video)}?${query}` : `videoseries?list=${encodeURIComponent(m.list)}&${query}`);
+      frame.title = m.title;
+      frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      player.replaceChildren(frame);
+      window.scrollTo(0, 0);
+    });
+    if (m.video) {
+      const img = el('img');
+      img.src = `https://i.ytimg.com/vi/${encodeURIComponent(m.video)}/hqdefault.jpg`;
+      img.alt = '';
+      b.append(img);
+    } else b.append(el('div', kind === 'musique' ? '🎵' : '▶️'));
+    b.append(el('span', m.title));
+    grid.append(b);
+  });
+  $('content').append(player, grid);
+  return items.length;
+}
+
 // --- Activités ---
 function title(t) { $('content').append(el('h2', t)); }
 function stopCamera() { camera?.getTracks().forEach(t => t.stop()); camera = null; }
 $('back').onclick = () => { stopCamera(); show('home'); render(); };
 $('music').onclick = () => {
-  show('music'); title('Musique');
+  if (showMedia('musique', 'Musique')) return;
   const f = el('input'); f.type = 'file'; f.accept = 'audio/*';
   const a = el('audio'); a.controls = true;
   f.onchange = () => { if (f.files[0]) { a.src = URL.createObjectURL(f.files[0]); a.play().catch(() => {}); } };
   $('content').append(f, a);
+};
+$('videos').onclick = () => {
+  if (!showMedia('video', 'Vidéos')) $('content').append(el('p', 'Aucune vidéo pour le moment.'));
 };
 $('games').onclick = () => {
   show('games'); title('Jeu des paires');

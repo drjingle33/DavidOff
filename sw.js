@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'davidoff-1.2.0';
+const CACHE = 'davidoff-1.3.0';
 const SHELL = [
   './',
   './index.html',
@@ -17,6 +17,8 @@ self.addEventListener('install', (event) => {
     // Force a network revalidation so a new service worker cannot cache old app files.
     const requests = SHELL.map((url) => new Request(url, { cache: 'reload' }));
     await cache.addAll(requests);
+    // Installation automatique : aucune action demandée sur la tablette.
+    await self.skipWaiting();
   })());
 });
 
