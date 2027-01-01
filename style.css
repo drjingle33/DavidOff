@@ -92,3 +92,4 @@ body[data-size=small] #contacts .missed{font-size:36px;padding:6px}
 .arrows{display:flex;gap:12px}
 #davidPreview{width:160px;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}#davidPreview[hidden]{display:none}
 .preview img,.preview span{width:140px;aspect-ratio:1;object-fit:cover;border-radius:12px;display:grid;place-items:center;font-size:64px;background:#eef3f8}
+.pairs-choice{display:flex;flex-wrap:wrap;justify-content:center;column-gap:40px}.pairs-game .pairs{width:min(100%,max(240px,calc((100dvh - 460px)*var(--cols,3)/var(--rows,2))))}

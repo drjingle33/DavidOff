@@ -145,3 +145,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.24.0
 - Réglages > Mes proches : la photo choisie apparaît sur chaque fiche.
+
+## V1.25.0
+- Jeu des paires : nombre de rangées réglable (2 à 4), en plus des colonnes.

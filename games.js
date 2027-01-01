@@ -34,20 +34,30 @@ function pairsGame() {
   const message = el('p'); message.setAttribute('role', 'status');
   const replay = button('🔄 Rejouer', startRound);
   replay.hidden = true;
-  // Nombre de colonnes choisi par le joueur (2 rangées), gardé sur l'appareil.
-  const MIN = 2, MAX = 6, ANIMALS = ['🐱', '🐶', '🌳', '🐰', '🦊', '🐸'];
-  let cols = 3;
-  try { cols = Math.min(MAX, Math.max(MIN, Number(localStorage.getItem('davidoff-pairs-cols')) || 3)); } catch {}
-  const choice = el('div'), count = el('span'); choice.className = 'pairs-size';
-  const change = step => {
-    cols = Math.min(MAX, Math.max(MIN, cols + step));
-    try { localStorage.setItem('davidoff-pairs-cols', cols); } catch {}
-    startRound();
-  };
-  const less = button('➖', () => change(-1)), more = button('➕', () => change(1));
-  less.setAttribute('aria-label', 'Moins de colonnes');
-  more.setAttribute('aria-label', 'Plus de colonnes');
-  choice.append(less, count, more);
+  // Colonnes et rangées choisies par le joueur, gardées sur l'appareil.
+  const ANIMALS = ['🐱', '🐶', '🌳', '🐰', '🦊', '🐸', '🐼', '🦁', '🐮', '🐷', '🐵', '🐔'];
+  const choice = el('div'); choice.className = 'pairs-choice';
+  function chooser(key, word, min, max, initial) {
+    let value = initial;
+    try { value = Math.min(max, Math.max(min, Number(localStorage.getItem(key)) || initial)); } catch {}
+    const row = el('div'), count = el('span'); row.className = 'pairs-size';
+    const change = step => {
+      value = Math.min(max, Math.max(min, value + step));
+      try { localStorage.setItem(key, value); } catch {}
+      startRound();
+    };
+    const less = button('➖', () => change(-1)), more = button('➕', () => change(1));
+    less.setAttribute('aria-label', 'Moins de ' + word);
+    more.setAttribute('aria-label', 'Plus de ' + word);
+    row.append(less, count, more); choice.append(row);
+    return () => {
+      count.textContent = value + ' ' + word;
+      less.disabled = value === min; more.disabled = value === max;
+      return value;
+    };
+  }
+  const readCols = chooser('davidoff-pairs-cols', 'colonnes', 2, 6, 3);
+  const readRows = chooser('davidoff-pairs-rows', 'rangées', 2, 4, 2);
   area.append(choice, grid, message, replay);
   $('content').append(area);
 
@@ -55,11 +65,13 @@ function pairsGame() {
     grid.replaceChildren();
     message.textContent = '';
     replay.hidden = true;
-    count.textContent = cols + ' colonnes';
-    less.disabled = cols === MIN; more.disabled = cols === MAX;
+    const cols = readCols(), rows = readRows(), pairs = Math.floor(cols * rows / 2);
     grid.style.setProperty('--cols', cols);
-    const values = ANIMALS.slice(0, cols).flatMap(a => [a, a])
+    grid.style.setProperty('--rows', rows);
+    const values = ANIMALS.slice(0, pairs).flatMap(a => [a, a])
       .sort(() => Math.random() - .5);
+    // Nombre impair de cases : une étoile offerte, déjà retournée.
+    if (cols * rows % 2) values.splice(Math.floor(values.length / 2), 0, '⭐');
     let open = [], matched = 0, finished = false;
     values.forEach(v => {
       const b = button('❓', () => {
@@ -68,7 +80,7 @@ function pairsGame() {
         if (open.length < 2) return;
         if (open[0][1] === open[1][1]) {
           open = []; matched += 2;
-          if (matched === values.length) {
+          if (matched === pairs * 2) {
             finished = true;
             message.textContent = 'Bravo ! Tu as trouvé toutes les paires.';
             replay.hidden = false;
@@ -82,6 +94,7 @@ function pairsGame() {
           }, 900);
         }
       });
+      if (v === '⭐') { b.textContent = v; b.disabled = true; }
       grid.append(b);
     });
   }
