@@ -402,7 +402,7 @@ async function sendSignal(slot, name) {
   $('signalStatus').textContent = error
     ? `Signal non envoyé : ${error.message} (avez-vous exécuté supabase/mise-a-jour-1.4.sql ?)`
     : rows.length ? `Signal envoyé pour ${name}.`
-    : 'Signal non envoyé : enregistrez d’abord les proches avec « Enregistrer et synchroniser ».';
+    : 'Signal non envoyé : ce proche n’est pas encore dans le cloud. Modifiez sa fiche en étant connecté.';
 }
 
 // Enregistre sur l'appareil, puis envoie au cloud si possible.
@@ -501,16 +501,17 @@ function settings() {
   };
 
   $('greetingInput').value = data.greeting;
-  $('saveGreeting').onclick = async () => {
+  $('greetingInput').onchange = async () => {
     const value = $('greetingInput').value.trim();
-    if (!value) { report('Le message ne peut pas être vide.'); return; }
+    if (!value) { $('greetingInput').value = data.greeting; report('Le message ne peut pas être vide.'); return; }
+    if (value === data.greeting) return;
     data.greeting = value; touch('greeting');
     await save();
   };
 
-  $('saveWallpaper').onclick = async () => {
+  $('wallpaperInput').onchange = async () => {
     const file = $('wallpaperInput').files[0];
-    if (!file) { report('Choisissez d’abord une image.'); return; }
+    if (!file) return;
     try {
       data.wallpaper = await compress(file, 1600, false);
       touch('wallpaper');
@@ -531,11 +532,12 @@ function settings() {
     await save();
     if ($('tileStatus')) $('tileStatus').textContent = $('status').textContent;
   };
-  $('saveTile').onclick = async () => {
+  $('tileInput').onchange = async () => {
     const file = $('tileInput').files[0];
-    if (!file) { $('tileStatus').textContent = 'Choisissez d’abord une image.'; return; }
+    if (!file) return;
     try { await changeTile(await compress(file, 600, false)); }
-    catch (e) { $('tileStatus').textContent = 'Image illisible : ' + errorText(e); }
+    catch (e) { if ($('tileStatus')) $('tileStatus').textContent = 'Image illisible : ' + errorText(e); }
+    if ($('tileInput')) $('tileInput').value = '';
   };
   $('removeTile').onclick = () => changeTile(null);
 
@@ -561,6 +563,9 @@ function settings() {
   };
 
   const inputs = [];
+  let saving = Promise.resolve();
+  // Chaque champ modifié est enregistré tout de suite, l'un après l'autre.
+  const autoSave = () => { saving = saving.then(saveEditors); };
   function addEditor(c, isNew = false) {
     const article = el('article'), heading = el('h4', isNew ? 'Nouveau contact' : c.name);
     const [nameLabel, name] = field('Nom', 'text', c.name);
@@ -584,6 +589,7 @@ function settings() {
       if (!entry.isNew) { listContactActions(); await save(); }
     });
     inputs.push(entry);
+    for (const input of [name, phone, birthday, file]) input.onchange = autoSave;
     article.append(heading, nameLabel, phoneLabel, birthdayLabel, fileLabel, remove);
     $('editContacts').append(article);
     return entry;
@@ -594,18 +600,27 @@ function settings() {
     const slot = Math.max(0, ...inputs.map(i => i.slot), ...data.contacts.map(c => c.slot), ...data.removed) + 1;
     addEditor({ slot, name: '', phone: '' }, true).name.focus();
   };
-  $('saveContacts').onclick = async () => {
-    const b = $('saveContacts');
-    b.disabled = true;
+  async function saveEditors() {
     try {
       const changes = [];
-      for (const i of inputs) {
-        const name = i.name.value.trim();
-        if (!name) throw Error('Un nom est obligatoire.');
-        const photo = i.file.files[0] ? await compress(i.file.files[0], 400, true) : null;
-        changes.push({ i, name, phone: i.phone.value.trim(), photo });
+      for (const i of inputs.slice()) {
+        // Nom vide : un nouveau contact attend son nom, un ancien garde le sien.
+        const name = i.name.value.trim() || (i.isNew ? '' : i.shownName);
+        if (!name) continue;
+        const chosen = i.file.files[0];
+        const changed = i.isNew || name !== i.shownName || i.phone.value.trim() !== i.shownPhone
+          || i.birthday.value !== i.shownBirthday || !!chosen;
+        if (!changed) continue;
+        let photo = null;
+        if (chosen) {
+          try { photo = await compress(chosen, 400, true); }
+          catch (e) { i.file.value = ''; report('Image illisible : ' + errorText(e)); }
+        }
+        changes.push({ i, name, phone: i.phone.value.trim(), birthday: i.birthday.value, photo });
       }
-      for (const { i, name, phone, photo } of changes) {
+      let any = false;
+      for (const { i, name, phone, birthday, photo } of changes) {
+        if (!inputs.includes(i)) continue; // supprimé pendant la préparation
         let c = data.contacts.find(x => x.slot === i.slot);
         if (i.isNew && !c) {
           c = { slot: i.slot, name, phone, photo_path: null, photo: null, newPhoto: false };
@@ -615,22 +630,22 @@ function settings() {
         // Seuls les champs modifiés ici remplacent les valeurs reçues du cloud.
         if (name !== i.shownName) c.name = name;
         if (phone !== i.shownPhone) c.phone = phone;
-        if (photo) { c.photo = photo; c.newPhoto = true; }
-        const birthday = i.birthday.value;
+        if (photo) { c.photo = photo; c.newPhoto = true; i.file.value = ''; }
         if (birthday !== i.shownBirthday) {
           if (birthday) data.birthdays[i.slot] = birthday; else delete data.birthdays[i.slot];
           touch('birthdays');
         }
-        i.shownBirthday = i.birthday.value = data.birthdays[i.slot] || '';
-        i.isNew = false; i.shownName = i.name.value = c.name; i.shownPhone = i.phone.value = c.phone;
-        i.heading.textContent = c.name; i.file.value = '';
+        i.isNew = false; i.shownName = name; i.shownPhone = phone; i.shownBirthday = birthday;
+        i.heading.textContent = c.name;
+        any = true;
       }
+      if (!any) return;
       touch('contacts');
       listContactActions();
-      await save();
+      // L'envoi au cloud ne retient pas la saisie suivante.
+      save().catch(e => report('Enregistrement impossible : ' + errorText(e)));
     } catch (e) { report('Enregistrement impossible : ' + errorText(e)); }
-    finally { b.disabled = false; }
-  };
+  }
 
   $('checkUpdate').onclick = () => window.DavidUpdate.check();
   $('installUpdate').onclick = () => window.DavidUpdate.install();
@@ -639,6 +654,7 @@ function settings() {
 
 // Boutons d'appel et sonneries des réglages, reconstruits quand la liste change.
 function listContactActions() {
+  if (!$('tunes')) return; // réglages déjà fermés
   for (const id of ['signals', 'owner', 'tunes']) $(id).replaceChildren();
   for (const c of data.contacts) {
     $('signals').append(button(`📞 ${c.name} : j’ai essayé de t’appeler`, () => sendSignal(c.slot, c.name)));
@@ -722,7 +738,10 @@ function showMedia(kind, heading) {
 // --- Activités ---
 function title(t) { $('content').append(el('h2', t)); }
 function stopCamera() { camera?.getTracks().forEach(t => t.stop()); camera = null; }
-$('back').onclick = () => { stopCamera(); show('home'); render(); checkSignals().catch(() => {}); };
+// Valide le champ en cours de saisie avant de quitter la page ou l'application.
+const commitField = () => { if (document.activeElement?.matches('#content input')) document.activeElement.blur(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') commitField(); });
+$('back').onclick = () => { commitField(); stopCamera(); show('home'); render(); checkSignals().catch(() => {}); };
 $('music').onclick = () => {
   if (showMedia('musique', 'Musique')) return;
   const f = el('input'); f.type = 'file'; f.accept = 'audio/*';

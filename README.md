@@ -123,3 +123,7 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.18.0 — une musique par proche
 - Réglages > Appel vidéo : « Choisir une musique » pour chaque proche (fichier audio, 10 Mo au maximum). Jouée à l’appel et à l’invitation au Yams.
 - Le fichier reste sur l’appareil : à choisir sur chaque appareil qui doit le jouer. Ne pas mettre de fichiers de musique dans le dépôt GitHub.
+
+## V1.19.0 — enregistrement automatique
+- Réglages : message d’accueil, fond d’écran, images des tuiles et proches sont enregistrés dès la modification. Les boutons d’enregistrement sont supprimés.
+- Restent à valider : connexion Supabase et ajout d’un lien YouTube.
