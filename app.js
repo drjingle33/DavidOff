@@ -489,6 +489,8 @@ async function pull() {
       if (!data.dirty.wallpaper) { data.wallpaper = image; data.wallpaperName = name; }
     }
   } catch { warnings.push('fond d’écran'); }
+  try { await window.syncTunes(); }
+  catch { warnings.push('musiques d’appel (script SQL 1.32 exécuté ?)'); }
   return warnings;
 }
 
@@ -845,7 +847,15 @@ function showMedia(kind, heading) {
     b.append(el('span', m.title));
     grid.append(b);
   });
-  $('content').append(player, grid);
+  // Tablette en paysage : la liste à gauche, la vidéo à droite (voir style.css).
+  if (items.length) {
+    const page = el('div'); page.className = 'media';
+    player.className = 'media-player'; grid.classList.add('media-list');
+    player.append(el('p', 'Touche une image à gauche.'));
+    page.append(player, grid);
+    $('content').append(page);
+    document.body.classList.add('playing');
+  }
   return items.length;
 }
 

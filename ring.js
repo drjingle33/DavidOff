@@ -40,6 +40,36 @@
   });
   const saved = slot => store('readonly', s => s.get(slot));
 
+  // Synchronisation : un fichier « tune-<proche>-<date>-<nom> » par proche dans le stockage privé.
+  const encode = t => btoa(unescape(encodeURIComponent(t.slice(0, 60)))).replace(/\+/g, '.').replace(/\//g, '_').replace(/=/g, '');
+  const decode = t => { try { return decodeURIComponent(escape(atob(t.replace(/\./g, '+').replace(/_/g, '/')))); } catch { return 'Musique'; } };
+  const check = ({ data: result, error }) => { if (error) throw error; return result; };
+  // N'écrit que si le choix n'a pas changé sur cet appareil pendant l'envoi ou la réception.
+  async function replace(slot, before, after) {
+    if ((await saved(slot))?.stamp !== before?.stamp) return;
+    await store('readwrite', s => after ? s.put(after, slot) : s.delete(slot));
+  }
+  window.syncTunes = async () => {
+    const files = () => client.storage.from(bucket);
+    const list = check(await files().list(user.id, { limit: 100, search: 'tune-' }))
+      .map(f => f.name).filter(n => n.startsWith('tune-')).sort();
+    for (const { slot } of data.contacts) {
+      const local = await saved(slot);
+      const mine = list.filter(n => n.startsWith(`tune-${slot}-`)), remote = mine.at(-1);
+      const drop = async () => { if (mine.length) check(await files().remove(mine.map(n => `${user.id}/${n}`))); };
+      if (local?.removed) { await drop(); await replace(slot, local, null); }
+      else if (local && (local.pending || (!local.remote && !remote))) {
+        const name = `tune-${slot}-${Date.now()}-${encode(local.name)}`;
+        check(await files().upload(`${user.id}/${name}`, new Blob([local.data], { type: 'audio/mpeg' }), { contentType: 'audio/mpeg' }));
+        await drop();
+        await replace(slot, local, { ...local, pending: false, remote: name });
+      } else if (remote && local?.remote !== remote) {
+        const blob = check(await files().download(`${user.id}/${remote}`));
+        await replace(slot, local, { name: decode(remote.split('-').slice(3).join('-')), data: await blob.arrayBuffer(), remote, stamp: Date.now() });
+      } else if (!remote && local?.remote) await replace(slot, local, null); // retirée sur un autre appareil
+    }
+  };
+
   let source = null, turn = 0;
   function beeps(slot) { play(slot); timer = setInterval(() => play(slot), 2500); }
   window.ringStop = () => {
@@ -78,12 +108,17 @@
     const stop = button('⏹️ Arrêter', () => { clearTimeout(stopper); ringStop(); });
     const remove = button('🗑️ Retirer', async () => {
       ringStop();
-      try { await store('readwrite', s => s.delete(c.slot)); show(); }
+      try {
+        await store('readwrite', s => s.put({ removed: true, stamp: Date.now() }, c.slot));
+        await show();
+        if (!offlineReason()) await sync();
+      }
       catch { info.textContent = 'Impossible de retirer la musique.'; }
     });
     async function show() {
       let tune = null;
       try { tune = await saved(c.slot); } catch {}
+      if (tune?.removed) tune = null;
       info.textContent = tune ? '🎵 ' + tune.name : 'Mélodie simple';
       remove.hidden = !tune;
     }
@@ -97,8 +132,9 @@
         unlock();
         const data = await chosen.arrayBuffer();
         await context.decodeAudioData(data.slice(0)); // refuse un fichier illisible
-        await store('readwrite', s => s.put({ name: chosen.name, data }, c.slot));
+        await store('readwrite', s => s.put({ name: chosen.name, data, pending: true, stamp: Date.now() }, c.slot));
         await show();
+        if (!offlineReason()) await sync();
       } catch { info.textContent = 'Ce fichier audio n’a pas pu être enregistré (essayez un MP3).'; }
     };
     row.append(name, info, button('🎵 Choisir une musique', () => file.click()), listen, stop, remove, file);

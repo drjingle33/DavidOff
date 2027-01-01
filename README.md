@@ -163,3 +163,10 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.30.0
 - Nouveau jeu : Solitaire (Facile, Moyen, Normal), un toucher pour jouer, aide et annulation.
+
+## V1.31.0
+- Musique et Vidéos, tablette en paysage : liste à gauche (1/3), lecteur à droite (2/3).
+
+## V1.32.0
+- Les musiques d’appel des proches sont synchronisées entre appareils.
+- Exécuter une fois supabase/mise-a-jour-1.32.sql dans Supabase (SQL Editor).
