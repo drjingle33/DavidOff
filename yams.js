@@ -62,22 +62,11 @@
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   const owner = () => Number(deviceOwner()) || 0;
   const contact = slot => data.contacts.find(c => c.slot === slot);
-  function settings() {
-    const s = { opponent: 'ordi', where: 'ici', ...read(SETTINGS) };
-    // Proche supprimé, ou appareil de ce proche : on revient à l'ordinateur.
-    const slot = Number(s.opponent);
-    if (!contact(slot) || slot === owner()) s.opponent = 'ordi';
-    return s;
-  }
+  const where = () => read(SETTINGS)?.where === 'distance' ? 'distance' : 'ici';
   window.initYamsSettings = () => {
-    const saved = settings(), opponent = $('yamsOpponent'), where = $('yamsWhere');
-    opponent.append(new Option('🤖 L’ordinateur', 'ordi'));
-    for (const c of data.contacts) if (c.slot !== owner()) opponent.append(new Option(c.name, c.slot));
-    opponent.value = saved.opponent; where.value = saved.where;
-    const update = () => { $('yamsWhereLabel').hidden = opponent.value === 'ordi'; };
-    const change = () => { write(SETTINGS, { opponent: opponent.value, where: where.value }); update(); };
-    opponent.onchange = where.onchange = change;
-    update();
+    const select = $('yamsWhere');
+    select.value = where();
+    select.onchange = () => write(SETTINGS, { where: select.value });
   };
 
   // --- Partie ---
@@ -86,9 +75,8 @@
   const declined = new Set();
   const myName = () => contact(owner())?.name || 'David';
 
-  function create() {
-    const s = settings(), slot = Number(s.opponent) || 0;
-    const mode = !slot ? 'ordi' : s.where === 'distance' ? 'distance' : 'ici';
+  function create(slot) {
+    const mode = !slot ? 'ordi' : where() === 'distance' ? 'distance' : 'ici';
     return {
       id: Math.random().toString(36).slice(2), mode, slot, host: device, ver: 0,
       players: [myName(), slot ? contact(slot).name : 'Ordinateur'],
@@ -96,11 +84,13 @@
       scores: [{}, {}], last: ''
     };
   }
-  const matches = g => {
-    const s = create();
-    return g && g.mode === s.mode && g.slot === s.slot && g.players[0] === s.players[0];
+  // Une partie gardée par adversaire : en changer ne fait rien perdre.
+  const saves = () => read(SAVE) || {};
+  const resumable = slot => {
+    const g = saves()[slot]?.game, fresh = create(slot);
+    return g && g.mode === fresh.mode && g.players[0] === fresh.players[0] ? g : null;
   };
-  function keep() { write(SAVE, { game, seat }); }
+  function keep() { write(SAVE, { ...saves(), [seat ? 'guest' : game.slot]: { game, seat } }); }
   function send() {
     if (game?.mode === 'distance') window.sendGame?.({ game, from: device });
   }
@@ -129,7 +119,7 @@
     clearTimeout(thinking);
     if (!screen?.isConnected || !computerTurn()) return;
     thinking = setTimeout(() => {
-      if (!screen.isConnected || !computerTurn()) return;
+      if (!screen?.isConnected || !computerTurn()) return;
       if (!game.rolls) return roll();
       const scores = game.scores[1];
       if (game.rolls < 3) {
@@ -216,8 +206,9 @@
     // « Nouvelle partie » : toujours confirmé tant que la partie n'est pas finie.
     if (game.mode !== 'distance' || seat === 0) table1.append(button('🔄 Nouvelle partie', () => {
       if (!isOver(game) && !confirm('Arrêter cette partie et recommencer ?')) return;
-      game = create(); seat = 0; seen = 0; armed = null; keep(); send(); draw();
+      game = create(game.slot); seat = 0; seen = 0; armed = null; keep(); send(); draw();
     }));
+    if (seat === 0) table1.append(button('👥 Changer d’adversaire', () => { show('games'); yamsGame(); }));
     screen.replaceChildren(table1, table);
     think();
   }
@@ -239,12 +230,29 @@
     }, 2000);
   }
 
+  function start(slot) {
+    const saved = resumable(slot);
+    game = saved && !isOver(saved) ? saved : create(slot);
+    seat = 0; seen = 0; armed = null; keep();
+    show('games'); open(); send();
+  }
+  // Choix de l'adversaire avec les photos.
   window.yamsGame = () => {
-    const saved = read(SAVE);
-    if (saved && matches(saved.game) && saved.seat === 0) ({ game, seat } = saved);
-    else { game = create(); seat = 0; keep(); }
-    seen = 0; armed = null;
-    open(); send();
+    screen = null;
+    title('Contre qui veux-tu jouer ?');
+    const list = el('div'); list.className = 'yams-choice';
+    const add = (slot, name, photo, icon) => {
+      const b = button('', () => start(slot));
+      if (photo) { const img = el('img'); img.src = photo; img.alt = ''; b.append(img); }
+      else { const p = el('div', icon); p.className = 'placeholder'; p.setAttribute('aria-hidden', 'true'); b.append(p); }
+      b.append(el('span', name));
+      const g = resumable(slot);
+      if (g && !isOver(g) && g.ver) b.append(el('small', '▶️ Partie en cours'));
+      list.append(b);
+    };
+    add(0, 'Ordinateur', null, '🤖');
+    for (const c of data.contacts) if (c.slot !== owner()) add(c.slot, c.name, c.photo, '👤');
+    $('content').append(list);
   };
 
   // --- Invitation reçue d'un autre appareil ---
@@ -287,7 +295,7 @@
       game = g; seen = Date.now(); armed = null; keep(); draw(); return;
     }
     // Retour dans une partie déjà acceptée : on reprend la version la plus avancée.
-    const saved = read(SAVE);
-    invite(saved?.seat === 1 && saved.game.id === g.id && saved.game.ver > g.ver ? saved.game : g);
+    const saved = saves().guest;
+    invite(saved?.game.id === g.id && saved.game.ver > g.ver ? saved.game : g);
   });
 })();
