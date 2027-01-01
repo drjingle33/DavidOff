@@ -131,3 +131,7 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.20.0 — choisir son adversaire au Yams avec les photos
 - Jeux > Yams affiche les photos des proches et l’ordinateur. Une partie en cours est gardée pour chaque adversaire.
 - Réglages > Yams ne garde que « Où jouent les proches ? » (même écran ou à distance).
+
+## V1.21.0
+- Fond d’écran et fonds des tuiles : jusqu’à 5 images qui défilent toutes les 6 secondes.
+- Réglage de la taille de l’image (50 à 200 %). Aucun nouveau script SQL (1.14 requis).

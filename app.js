@@ -81,16 +81,108 @@ function field(label, type, value = '') {
 }
 function applyWallpaper(veil) {
   const v = veil / 100;
-  $('wallpaper').style.backgroundImage = data.wallpaper
-    ? `linear-gradient(rgba(255,255,255,${v}),rgba(255,255,255,${v})),url("${data.wallpaper}")` : '';
+  paint($('wallpaper'), 'wallpaper');
+  let cover = $('wallpaper').querySelector('.veil');
+  if (!cover) { cover = el('i'); cover.className = 'veil'; $('wallpaper').append(cover); }
+  cover.style.background = `rgba(255,255,255,${v})`;
 }
-// Images de fond des tuiles d'activité.
+// --- Fonds en carrousel (écran et tuiles) ---
+const maxImages = 5;
+let turn = 0;
+// Accepte aussi l'ancien format (une seule image).
+function bgOf(key) {
+  const b = data.tileBg[key];
+  if (b?.images) return b;
+  if (b) return { images: [b], size: 100 };
+  const legacy = key === 'wallpaper' && data.wallpaper;
+  return { images: legacy ? [{ path: null, image: data.wallpaper }] : [], size: 100 };
+}
+function paint(node, key, size) {
+  const b = bgOf(key);
+  let layer = node.querySelector('.bg');
+  if (!b.images.length) { layer?.remove(); return; }
+  if (!layer) { layer = el('i'); layer.className = 'bg'; layer.setAttribute('aria-hidden', 'true'); node.prepend(layer); }
+  const url = `url("${b.images[turn % b.images.length].image}")`;
+  if (layer.style.backgroundImage !== url) layer.style.backgroundImage = url;
+  layer.style.transform = `scale(${(size || b.size) / 100})`;
+}
 function applyTiles() {
   for (const id in tiles) {
-    const image = data.tileBg[id]?.image;
-    $(id).style.backgroundImage = image ? `url("${image}")` : '';
-    $(id).classList.toggle('has-bg', !!image);
+    paint($(id), id);
+    $(id).classList.toggle('has-bg', !!bgOf(id).images.length);
   }
+}
+setInterval(() => {
+  if (document.hidden) return;
+  turn++;
+  applyTiles();
+  paint($('wallpaper'), 'wallpaper');
+}, 6000);
+
+async function setBg(key, images, size) {
+  const before = { bg: data.tileBg[key], wallpaper: data.wallpaper };
+  const gone = bgOf(key).images.filter(i => i.path && !images.includes(i)).map(i => i.path);
+  if (images.length) data.tileBg[key] = { images, size }; else delete data.tileBg[key];
+  if (key === 'wallpaper') data.wallpaper = null;
+  if (!persist()) {
+    if (before.bg) data.tileBg[key] = before.bg; else delete data.tileBg[key];
+    data.wallpaper = before.wallpaper;
+    throw Error('plus assez de place sur cet appareil. Retirez une image.');
+  }
+  data.trash.push(...gone);
+  if (key === 'wallpaper' && before.wallpaper) touch('wallpaper');
+  touch('tileBg');
+  await save();
+}
+
+// Réglages : bande d'images à faire défiler, taille, ajout et retrait.
+function initBgSettings(key, prefix) {
+  const current = () => typeof key === 'function' ? key() : key;
+  const strip = $(prefix + 'Strip'), size = $(prefix + 'Size'), input = $(prefix + 'Input');
+  const say = t => { $(prefix + 'Status').textContent = t; };
+  const label = () => { $(prefix + 'SizeText').textContent = size.value + ' %'; };
+  const list = () => {
+    const b = bgOf(current());
+    size.value = b.size; label();
+    size.disabled = !b.images.length;
+    strip.replaceChildren(...b.images.map((item, n) => {
+      const figure = el('figure'), img = el('img');
+      img.src = item.image; img.alt = `Image ${n + 1}`;
+      figure.append(img, button('Retirer', () => change(b.images.filter(x => x !== item))));
+      return figure;
+    }));
+    if (!b.images.length) strip.append(el('p', 'Aucune image pour le moment.'));
+  };
+  const change = async (images, value = bgOf(current()).size) => {
+    try { await setBg(current(), images, value); say($('status').textContent); }
+    catch (e) { say(errorText(e)); }
+    list();
+  };
+  input.onchange = async () => {
+    const files = [...input.files], id = current();
+    if (!files.length) return;
+    const room = maxImages - bgOf(id).images.length;
+    try {
+      const added = [];
+      for (const file of files.slice(0, room)) {
+        added.push({ path: null, image: await compress(file, id === 'wallpaper' ? 1600 : 600, false) });
+      }
+      if (added.length) await change([...bgOf(id).images, ...added]);
+      if (files.length > room) say(`Maximum ${maxImages} images : retirez-en pour en ajouter.`);
+    } catch (e) { say('Image illisible : ' + errorText(e)); }
+    input.value = '';
+  };
+  size.oninput = () => {
+    label();
+    const id = current();
+    paint($(id), id, Number(size.value));
+  };
+  size.onchange = () => change(bgOf(current()).images, Number(size.value));
+  $(prefix + 'Prev').onclick = () => strip.scrollBy({ left: -strip.clientWidth, behavior: 'smooth' });
+  $(prefix + 'Next').onclick = () => strip.scrollBy({ left: strip.clientWidth, behavior: 'smooth' });
+  $(prefix === 'wallpaper' ? 'removeWallpaper' : 'removeTile').onclick = () => change([]);
+  list();
+  return list;
 }
 
 // --- Anniversaires ---
@@ -126,7 +218,7 @@ function render() {
   applyTiles();
   $('birthdays').classList.toggle('today', birthdayList().some(b => b.days === 0));
   $('greeting').textContent = data.greeting;
-  document.body.classList.toggle('has-wallpaper', !!data.wallpaper);
+  document.body.classList.toggle('has-wallpaper', !!bgOf('wallpaper').images.length);
   applyWallpaper(data.veil);
   const root = $('contacts');
   root.replaceChildren();
@@ -283,15 +375,20 @@ async function pushExtras() {
   }
   if (data.dirty.tileBg) {
     const at = rev.tileBg;
-    for (const [id, tile] of Object.entries(data.tileBg)) {
-      if (tile.path) continue;
-      const path = `${user.id}/tile-${id}-${crypto.randomUUID()}.jpg`;
-      const { error } = await client.storage.from(bucket).upload(path, await toBlob(tile.image), { contentType: 'image/jpeg' });
-      if (error) throw error;
-      tile.path = path;
+    const saved = {};
+    for (const id of Object.keys(data.tileBg)) {
+      const b = bgOf(id);
+      data.tileBg[id] = b;
+      for (const item of b.images) {
+        if (item.path) continue;
+        const path = `${user.id}/tile-${id}-${crypto.randomUUID()}.jpg`;
+        const { error } = await client.storage.from(bucket).upload(path, await toBlob(item.image), { contentType: 'image/jpeg' });
+        if (error) throw error;
+        item.path = path;
+      }
+      saved[id] = { paths: b.images.map(i => i.path), size: b.size };
     }
-    await send({ tile_backgrounds: Object.fromEntries(Object.entries(data.tileBg)
-      .filter(([, t]) => t.path).map(([id, t]) => [id, t.path])) });
+    await send({ tile_backgrounds: saved });
     if (rev.tileBg === at) data.dirty.tileBg = false;
     const old = data.trash.slice();
     if (old.length) await client.storage.from(bucket).remove(old);
@@ -342,10 +439,15 @@ async function pull() {
     if (!data.dirty.birthdays && row?.birthdays) data.birthdays = row.birthdays;
     if (!data.dirty.tileBg && row?.tile_backgrounds) {
       const next = {};
-      for (const [id, path] of Object.entries(row.tile_backgrounds)) {
-        const before = data.tileBg[id];
-        if (before?.path === path) next[id] = before;
-        else try { next[id] = { path, image: await download(path) }; } catch { warnings.push('fond d’une tuile'); }
+      for (const [id, value] of Object.entries(row.tile_backgrounds)) {
+        const paths = typeof value === 'string' ? [value] : value.paths;
+        const images = [];
+        for (const path of paths) {
+          const before = bgOf(id).images.find(i => i.path === path);
+          if (before) images.push(before);
+          else try { images.push({ path, image: await download(path) }); } catch { warnings.push('une image de fond'); }
+        }
+        if (images.length) next[id] = { images, size: value.size || 100 };
       }
       if (!data.dirty.tileBg) data.tileBg = next;
     }
@@ -509,37 +611,9 @@ function settings() {
     await save();
   };
 
-  $('wallpaperInput').onchange = async () => {
-    const file = $('wallpaperInput').files[0];
-    if (!file) return;
-    try {
-      data.wallpaper = await compress(file, 1600, false);
-      touch('wallpaper');
-      await save();
-    } catch (e) { report('Image illisible : ' + errorText(e)); }
-  };
-  $('removeWallpaper').onclick = async () => {
-    data.wallpaper = null; touch('wallpaper');
-    await save();
-  };
-
   for (const [id, name] of Object.entries(tiles)) $('tileSelect').append(new Option(name, id));
-  const changeTile = async image => {
-    const id = $('tileSelect').value;
-    if (data.tileBg[id]?.path) data.trash.push(data.tileBg[id].path);
-    if (image) data.tileBg[id] = { path: null, image }; else delete data.tileBg[id];
-    touch('tileBg');
-    await save();
-    if ($('tileStatus')) $('tileStatus').textContent = $('status').textContent;
-  };
-  $('tileInput').onchange = async () => {
-    const file = $('tileInput').files[0];
-    if (!file) return;
-    try { await changeTile(await compress(file, 600, false)); }
-    catch (e) { if ($('tileStatus')) $('tileStatus').textContent = 'Image illisible : ' + errorText(e); }
-    if ($('tileInput')) $('tileInput').value = '';
-  };
-  $('removeTile').onclick = () => changeTile(null);
+  initBgSettings('wallpaper', 'wallpaper');
+  $('tileSelect').onchange = initBgSettings(() => $('tileSelect').value, 'tile');
 
   $('veilInput').value = data.veil;
   $('veilInput').oninput = () => applyWallpaper(Number($('veilInput').value));
