@@ -5,6 +5,7 @@ const GAMES = [
   { icon: '💠', name: 'Bijoux calmes', start: () => jewelsGame('#calme', 'Bijoux calmes') },
   { icon: '🍓', name: 'Fruits', start: fruitsGame },
   { icon: '🐱', name: 'Paires', start: pairsGame },
+  { icon: '🃏', name: 'Solitaire', start: () => solitaireGame() },
   { icon: '🎲', name: 'Yams', start: () => yamsGame() }
 ];
 

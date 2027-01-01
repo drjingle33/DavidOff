@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'davidoff-1.29.0';
+const CACHE = 'davidoff-1.30.0';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const SHELL = [
   './app.js',
   './video.js',
   './games.js',
+  './solitaire.js',
   './yams.js',
   './games/bijoux/index.html',
   './games/bijoux/style.css',

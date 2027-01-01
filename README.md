@@ -160,3 +160,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.29.0
 - Page d’un proche : bouton pour écouter sa musique de reconnaissance.
+
+## V1.30.0
+- Nouveau jeu : Solitaire (Facile, Moyen, Normal), un toucher pour jouer, aide et annulation.
