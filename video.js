@@ -124,6 +124,10 @@
     } catch (e) { end(true, 'Appel impossible : ' + errorText(e)); }
   }
 
+  // Les jeux à distance passent par le même canal privé que les appels.
+  window.sendGame = payload => { channel?.send({ type: 'broadcast', event: 'game', payload }); };
+  window.sendGame.ready = () => !!channel;
+
   // Écoute les appels tant qu'un compte est connecté.
   let joining = false;
   async function listen() {
@@ -135,6 +139,8 @@
       if (!channelUser) return;
       await client.realtime.setAuth();
       channel = client.channel(`davidoff-call-${channelUser}`, { config: { private: true } });
+      channel.on('broadcast', { event: 'game' }, ({ payload }) =>
+        document.dispatchEvent(new CustomEvent('gamemessage', { detail: payload })));
       channel.on('broadcast', { event: 'call' }, receive).subscribe(status => {
         if (status === 'CHANNEL_ERROR') setStatus('Appel vidéo indisponible (SQL 1.5 exécuté ?).');
       });

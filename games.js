@@ -4,7 +4,8 @@ const GAMES = [
   { icon: '💎', name: 'Bijoux', start: () => jewelsGame('', 'Bijoux') },
   { icon: '💠', name: 'Bijoux calmes', start: () => jewelsGame('#calme', 'Bijoux calmes') },
   { icon: '🍓', name: 'Fruits', start: fruitsGame },
-  { icon: '🐱', name: 'Paires', start: pairsGame }
+  { icon: '🐱', name: 'Paires', start: pairsGame },
+  { icon: '🎲', name: 'Yams', start: () => yamsGame() }
 ];
 
 $('games').onclick = () => {

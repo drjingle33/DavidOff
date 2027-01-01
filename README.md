@@ -108,3 +108,8 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.15.0
 - Jeu des paires ajusté à la hauteur de l’écran.
 - Réglages > Appel vidéo et appel sans réponse : « Effacer les appels en absence ».
+
+## V1.16.0 — Yams
+- Jeux > Yams : 5 dés, 3 lancers, toucher un dé pour le garder, puis toucher une ligne pour marquer. Bonus de 35 à partir de 63 en partie haute.
+- Réglages > Yams : adversaire (ordinateur ou un proche). Un proche joue sur le même écran ou sur son appareil.
+- À distance : même compte Supabase sur les deux appareils, DavidOff ouvert, « Cet appareil est » réglé sur le nom du proche. Utilise le canal privé de l’appel vidéo (supabase/mise-a-jour-1.5.sql) ; aucune nouvelle requête SQL.

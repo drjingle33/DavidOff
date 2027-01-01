@@ -53,3 +53,23 @@ body[data-size=small] #contacts .missed{font-size:36px;padding:6px}
 .birthdays article>img,.birthdays article>div:first-child{width:100px;height:100px;object-fit:cover;border-radius:12px;display:grid;place-items:center;font-size:56px;flex:none}
 .birthdays article>div:last-child{display:grid;gap:4px}.birthdays article.today{background:#ffe08a}
 .activities button{flex-wrap:wrap;column-gap:12px;row-gap:4px;min-width:0;overflow-wrap:anywhere}
+
+.yams{display:grid;gap:14px;align-items:start;justify-content:center}
+.yams-table{display:flex;flex-direction:column;gap:10px;align-items:stretch;background:#fff;border-radius:18px;padding:12px;width:min(100%,560px);justify-self:center}
+.yams-table p{margin:0;text-align:center;min-height:1.3em}.yams-turn{font-size:28px;font-weight:700}.yams .go{font-size:30px;min-height:80px}
+.yams button:disabled{cursor:default}.yams .go:disabled{opacity:.45}
+.dice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.die{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;min-width:0;background:#eef3f8;color:#24465b}
+.die.held{background:#ffe08a;box-shadow:inset 0 0 0 4px #c77f00}.die small{min-height:1.3em;font-size:13px;white-space:nowrap}
+.die>span:first-child{width:100%;max-width:84px;aspect-ratio:1;background:#fff;border:2px solid #8299a9;border-radius:14px;display:grid;place-items:center;font-size:32px}
+.die>span.die-face{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:8%}
+.die-face .pip{width:75%;aspect-ratio:1;border-radius:50%;background:#24465b}
+.sheet{justify-self:center;width:min(100%,560px);border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:clamp(16px,2.2vh,21px);table-layout:fixed}
+.sheet th,.sheet td{border-bottom:1px solid #d5e0e8;padding:1px 6px;height:clamp(29px,calc((100dvh - 200px)/17),40px);line-height:1.15;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.sheet tr>th:first-child{text-align:left;width:52%;white-space:nowrap}.dice[hidden]{display:none}.sheet th.active{background:#ffe08a}
+.sheet .sub{color:#526b7a}.sheet .total{font-size:1.25em;font-weight:700;background:#dcebd8}
+.sheet .offer{width:100%;min-height:0;height:clamp(27px,calc((100dvh - 200px)/17 - 3px),36px);padding:0;border-radius:10px;background:#bfe8b5}.sheet .offer.zero{background:#eef3f8;color:#526b7a}
+@media(orientation:landscape){.yams{grid-template-columns:minmax(0,480px) minmax(0,480px)}}
+#yamsWhereLabel[hidden]{display:none}
+#yamsInvite{position:fixed;z-index:9;left:50%;top:16px;transform:translateX(-50%);width:min(94%,520px);background:#fff;border:4px solid #2e7d32;border-radius:22px;padding:16px;display:grid;gap:10px;text-align:center;font-size:26px;box-shadow:0 6px 30px #0006}
+#yamsInvite p{margin:0;font-weight:700}

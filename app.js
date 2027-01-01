@@ -489,6 +489,7 @@ function settings() {
 
   listContactActions();
   initDisplaySettings();
+  initYamsSettings();
   // Efface les 📞 sur cet appareil et, si connecté, sur tous les autres.
   $('clearMissed').onclick = async () => {
     Object.assign(data.seen, data.missed);
