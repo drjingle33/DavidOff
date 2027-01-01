@@ -173,3 +173,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.33.0
 - Musique et Vidéos : liste dans une fenêtre à gauche, avec boutons ▲ ▼.
+
+## V1.34.0
+- Correction : sur les tablettes au navigateur ancien (sans l’unité CSS dvh), la liste Musique / Vidéos défile de nouveau avec le doigt en paysage.
