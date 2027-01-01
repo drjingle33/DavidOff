@@ -118,6 +118,7 @@
     select.value = deviceOwner();
     select.onchange = () => {
       try { localStorage.setItem(KEY, select.value); } catch { setStatus('Choix non enregistré.'); }
+      render(); listContactActions();
     };
   };
 })();

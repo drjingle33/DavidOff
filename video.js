@@ -51,10 +51,10 @@
   window.startCall = async (slot, name, fromTablet = false) => {
     if (call) return;
     const owner = Number(deviceOwner());
-    if (owner) { slot = owner; name = 'la tablette'; fromTablet = false; }
+    if (owner) { slot = owner; name = 'David'; fromTablet = false; }
     if (!channel) { $('signalStatus').textContent = 'Appel impossible : non connecté au compte.'; return; }
     const c = call = { id: crypto.randomUUID(), ice: [] };
-    const who = data.contacts.find(x => x.slot === slot);
+    const who = owner ? { photo: davidPhoto() } : data.contacts.find(x => x.slot === slot);
     if (who?.photo) photo.src = who.photo; else photo.removeAttribute('src');
     open(`Appel en cours… (${name})`, false);
     try {
@@ -90,9 +90,10 @@
       if (!call) {
         call = { id: m.id, peer: m.from, ice: [] };
         const who = data.contacts.find(x => x.slot === m.slot);
-        if (who?.photo) photo.src = who.photo; else photo.removeAttribute('src');
+        const shown = Number(owner) ? davidPhoto() : who?.photo;
+        if (shown) photo.src = shown; else photo.removeAttribute('src');
         ringStart(m.slot);
-        open(m.fromTablet ? `Appel de la tablette pour ${who?.name || 'un proche'}` : `${who?.name || 'Un proche'} vous appelle`, true);
+        open(Number(owner) ? 'David vous appelle' : m.fromTablet ? `Appel de la tablette pour ${who?.name || 'un proche'}` : `${who?.name || 'Un proche'} vous appelle`, true);
       }
       if (!call.stream) { clearTimeout(call.expiry); call.expiry = setTimeout(() => end(false), 8000); }
       return;

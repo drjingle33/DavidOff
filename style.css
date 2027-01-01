@@ -90,3 +90,4 @@ body[data-size=small] #contacts .missed{font-size:36px;padding:6px}
 .strip figure{flex:0 0 min(260px,80%);margin:0;display:grid;gap:8px;scroll-snap-align:start}
 .strip img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}
 .arrows{display:flex;gap:12px}
+#davidPreview{width:160px;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}#davidPreview[hidden]{display:none}

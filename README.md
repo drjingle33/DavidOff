@@ -135,3 +135,7 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.21.0
 - Fond d’écran et fonds des tuiles : jusqu’à 5 images qui défilent toutes les 6 secondes.
 - Réglage de la taille de l’image (50 à 200 %). Aucun nouveau script SQL (1.14 requis).
+
+## V1.22.0
+- Appareil d’un proche : seul David apparaît sur l’accueil et dans les boutons d’appel.
+- Photo de David (Réglages > Mes proches).

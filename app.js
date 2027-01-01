@@ -214,20 +214,49 @@ function showBirthdays() {
   $('content').append(list);
 }
 
+// Le proche à qui appartient cet appareil (rien sur la tablette de David).
+const relative = () => data.contacts.find(c => c.slot === Number(window.deviceOwner?.()));
+// Photo de David : rangée avec les images de fond pour être partagée entre appareils.
+const davidPhoto = () => bgOf('david').images[0]?.image || null;
+function initDavidPhoto() {
+  const input = $('davidInput'), preview = $('davidPreview'), remove = $('removeDavid');
+  const draw = () => {
+    const photo = davidPhoto();
+    preview.hidden = remove.hidden = !photo;
+    if (photo) preview.src = photo;
+  };
+  const change = async images => {
+    try { await setBg('david', images, 100); $('davidStatus').textContent = $('status').textContent; }
+    catch (e) { $('davidStatus').textContent = errorText(e); }
+    draw();
+  };
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try { await change([{ path: null, image: await compress(file, 600, true) }]); }
+    catch (e) { $('davidStatus').textContent = 'Image illisible : ' + errorText(e); }
+    input.value = '';
+  };
+  remove.onclick = () => change([]);
+  draw();
+}
 function render() {
   applyTiles();
   $('birthdays').classList.toggle('today', birthdayList().some(b => b.days === 0));
-  $('greeting').textContent = data.greeting;
+  const mine = relative();
+  $('greeting').textContent = mine ? `Bonjour ${mine.name}, que veux-tu faire ?` : data.greeting;
+  $('contacts').parentElement.querySelector('h2').textContent = mine ? 'J’appelle David' : 'J’appelle mes proches';
   document.body.classList.toggle('has-wallpaper', !!bgOf('wallpaper').images.length);
   applyWallpaper(data.veil);
   const root = $('contacts');
   root.replaceChildren();
-  data.contacts.forEach(c => {
+  const shown = mine ? [{ slot: mine.slot, name: 'David', phone: '', photo: davidPhoto() }] : data.contacts;
+  shown.forEach(c => {
     const b = el('button'); b.className = 'contact';
     if (c.photo) { const img = el('img'); img.src = c.photo; img.alt = ''; b.append(img); }
     else { const p = el('div', '👤'); p.className = 'placeholder'; p.setAttribute('aria-hidden', 'true'); b.append(p); }
     b.append(el('span', c.name));
-    const at = data.missed[c.slot];
+    const at = mine ? null : data.missed[c.slot];
     if (at && data.seen[c.slot] !== at) {
       const badge = el('strong', '📞'); badge.className = 'missed';
       badge.setAttribute('aria-label', 'a essayé de t’appeler');
@@ -612,6 +641,7 @@ function settings() {
   };
 
   for (const [id, name] of Object.entries(tiles)) $('tileSelect').append(new Option(name, id));
+  initDavidPhoto();
   initBgSettings('wallpaper', 'wallpaper');
   $('tileSelect').onchange = initBgSettings(() => $('tileSelect').value, 'tile');
 
@@ -730,9 +760,10 @@ function settings() {
 function listContactActions() {
   if (!$('tunes')) return; // réglages déjà fermés
   for (const id of ['signals', 'owner', 'tunes']) $(id).replaceChildren();
-  for (const c of data.contacts) {
+  const mine = relative();
+  for (const c of mine ? [mine] : data.contacts) {
     $('signals').append(button(`📞 ${c.name} : j’ai essayé de t’appeler`, () => sendSignal(c.slot, c.name)));
-    $('signals').append(button(`📹 ${c.name} : appel vidéo`, () => startCall(c.slot, c.name)));
+    $('signals').append(button(mine ? '📹 Appeler David en vidéo' : `📹 ${c.name} : appel vidéo`, () => startCall(c.slot, c.name)));
   }
   initRingSettings();
 }
