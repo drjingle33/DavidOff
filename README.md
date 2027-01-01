@@ -154,3 +154,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.27.0
 - Un « coin-coin » de canard joue quand on monte ou baisse le son.
+
+## V1.28.0
+- Tablette en paysage : proches à gauche (1/3), tuiles à droite (2/3).

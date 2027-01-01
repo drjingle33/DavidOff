@@ -95,3 +95,12 @@ body[data-size=small] #contacts .missed{font-size:36px;padding:6px}
 .pairs-choice{display:flex;flex-wrap:wrap;justify-content:center;column-gap:40px}.pairs-game .pairs{width:min(100%,max(240px,calc((100dvh - 460px)*var(--cols,3)/var(--rows,2))))}
 header{position:relative}#version{position:absolute;top:6px;right:10px;font-size:14px;font-weight:700;background:rgba(255,255,255,.88);border-radius:8px;padding:2px 8px}
 body header,body.has-wallpaper header{padding-top:28px}#version{top:2px}
+/* Tablette en paysage : proches à gauche (1/3), tuiles à droite (2/3). */
+@media(orientation:landscape) and (min-width:900px){
+#home:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}
+#home #contacts{grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch}
+body[data-size=small] #home #contacts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#home .contact{min-width:0;overflow-wrap:anywhere}
+#home .contact:only-child{grid-column:1/-1}
+#home .activities{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
+}
