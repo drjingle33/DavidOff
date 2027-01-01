@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'davidoff-1.25.0';
+const CACHE = 'davidoff-1.27.0';
 const SHELL = [
   './',
   './index.html',

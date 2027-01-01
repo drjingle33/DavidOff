@@ -148,3 +148,9 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.25.0
 - Jeu des paires : nombre de rangées réglable (2 à 4), en plus des colonnes.
+
+## V1.26.0
+- Le numéro de version installée s’affiche en haut à droite.
+
+## V1.27.0
+- Un « coin-coin » de canard joue quand on monte ou baisse le son.

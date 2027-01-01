@@ -15,6 +15,7 @@
     input.setAttribute('aria-label', label);
     input.oninput = () => change(Number(input.value));
     box.append(el('span', icon), input);
+    box.input = input;
     return box;
   }
   const youtube = frame => frame.contentWindow?.postMessage(
@@ -25,12 +26,39 @@
     document.querySelectorAll('iframe[src*="youtube"]').forEach(youtube);
   }
 
+  // « Coin-coin » fabriqué par l'application, au niveau choisi : on entend le nouveau volume.
+  let duck = null, last = null;
+  function quack() {
+    if (!window.AudioContext || !volume) return;
+    duck ||= new AudioContext();
+    if (duck.state !== 'running') duck.resume();
+    last?.stop(); // pas de canards qui se superposent
+    const t = duck.currentTime + .01;
+    const voice = last = duck.createOscillator(), nose = duck.createBiquadFilter(), out = duck.createGain();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(420, t);
+    voice.frequency.linearRampToValueAtTime(560, t + .04);
+    voice.frequency.exponentialRampToValueAtTime(260, t + .2);
+    nose.type = 'bandpass'; nose.Q.value = 3;
+    nose.frequency.setValueAtTime(1500, t);
+    nose.frequency.exponentialRampToValueAtTime(900, t + .2);
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(volume / 100, t + .02);
+    out.gain.exponentialRampToValueAtTime(.001, t + .22);
+    voice.connect(nose).connect(out).connect(duck.destination);
+    voice.start(t); voice.stop(t + .23);
+  }
+
   const side = el('div'); side.id = 'sound';
   const mic = slider('🎤', 'Volume du micro', 200, micLevel, v => {
     micLevel = v; write('davidoff-mic', v); if (gain) gain.gain.value = v / 100;
   });
   mic.hidden = true;
-  if (canVolume) $('headSound').append(slider('🔊', 'Volume du son', 100, volume, v => { volume = v; write('davidoff-volume', v); apply(); }));
+  if (canVolume) {
+    const main = slider('🔊', 'Volume du son', 100, volume, v => { volume = v; write('davidoff-volume', v); apply(); });
+    main.input.onchange = quack; // au relâchement du curseur
+    $('headSound').append(main);
+  }
   side.append(mic);
   document.body.append(side);
 
@@ -49,6 +77,7 @@
     const change = step => {
       volume = Math.min(100, Math.max(0, volume + step)); write('davidoff-volume', volume);
       const range = document.querySelector('[aria-label="Volume du son"]'); if (range) range.value = volume;
+      quack();
       apply(); document.querySelectorAll('.volume p').forEach(p => { p.textContent = 'Volume ' + volume + ' %'; });
     };
     refresh();
