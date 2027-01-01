@@ -248,7 +248,14 @@
   };
 
   // --- Invitation reçue d'un autre appareil ---
-  function dismiss() { invitation?.box.remove(); invitation = null; }
+  let ringing = null;
+  const inCall = () => document.body.classList.contains('calling');
+  function hush() {
+    if (!ringing) return;
+    clearTimeout(ringing); ringing = null;
+    if (!inCall()) window.ringStop?.();
+  }
+  function dismiss() { hush(); invitation?.box.remove(); invitation = null; }
   function invite(g) {
     if (invitation?.game.id === g.id) { invitation.game = g; invitation.at = Date.now(); return; }
     dismiss();
@@ -259,7 +266,7 @@
       show('games'); open(); send();
     }), button('Plus tard', () => { declined.add(g.id); dismiss(); }));
     document.body.append(box);
-    window.ringStart?.(g.slot); setTimeout(() => window.ringStop?.(), 1500);
+    if (!inCall()) { window.ringStart?.(g.slot); ringing = setTimeout(hush, 12000); }
   }
   setInterval(() => { if (invitation && Date.now() - invitation.at > 8000) dismiss(); }, 2000);
 

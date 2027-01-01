@@ -119,3 +119,7 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.17.0 — jeu des paires
 - Boutons ➖ et ➕ dans le jeu : de 2 à 6 colonnes (4 à 12 cartes). Le choix est gardé sur l'appareil. Changer la taille recommence la partie.
+
+## V1.18.0 — une musique par proche
+- Réglages > Appel vidéo : « Choisir une musique » pour chaque proche (fichier audio, 10 Mo au maximum). Jouée à l’appel et à l’invitation au Yams.
+- Le fichier reste sur l’appareil : à choisir sur chaque appareil qui doit le jouer. Ne pas mettre de fichiers de musique dans le dépôt GitHub.
