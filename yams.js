@@ -76,10 +76,12 @@
   const myName = () => contact(owner())?.name || 'David';
 
   function create(slot) {
-    const mode = !slot ? 'ordi' : where() === 'distance' ? 'distance' : 'ici';
+    // Sur l'appareil d'un proche : partie à distance avec David, et rien d'autre.
+    const toDavid = !!owner() && slot === owner();
+    const mode = toDavid ? 'distance' : !slot ? 'ordi' : where() === 'distance' ? 'distance' : 'ici';
     return {
-      id: Math.random().toString(36).slice(2), mode, slot, host: device, ver: 0,
-      players: [myName(), slot ? contact(slot).name : 'Ordinateur'],
+      id: Math.random().toString(36).slice(2), mode, slot, toDavid, host: device, ver: 0,
+      players: [myName(), toDavid ? 'David' : slot ? contact(slot).name : 'Ordinateur'],
       turn: 0, rolls: 0, dice: [1, 2, 3, 4, 5], held: [false, false, false, false, false],
       scores: [{}, {}], last: ''
     };
@@ -208,7 +210,7 @@
       if (!isOver(game) && !confirm('Arrêter cette partie et recommencer ?')) return;
       game = create(game.slot); seat = 0; seen = 0; armed = null; keep(); send(); draw();
     }));
-    if (seat === 0) table1.append(button('👥 Changer d’adversaire', () => { show('games'); yamsGame(); }));
+    if (seat === 0 && !owner()) table1.append(button('👥 Changer d’adversaire', () => { show('games'); yamsGame(); }));
     screen.replaceChildren(table1, table);
     think();
   }
@@ -239,7 +241,7 @@
   // Choix de l'adversaire avec les photos.
   window.yamsGame = () => {
     screen = null;
-    title('Contre qui veux-tu jouer ?');
+    title(owner() ? 'Joue avec David' : 'Contre qui veux-tu jouer ?');
     const list = el('div'); list.className = 'yams-choice';
     const add = (slot, name, photo, icon) => {
       const b = button('', () => start(slot));
@@ -250,8 +252,11 @@
       if (g && !isOver(g) && g.ver) b.append(el('small', '▶️ Partie en cours'));
       list.append(b);
     };
-    add(0, 'Ordinateur', null, '🤖');
-    for (const c of data.contacts) if (c.slot !== owner()) add(c.slot, c.name, c.photo, '👤');
+    if (owner()) add(owner(), 'David', davidPhoto(), '👤');
+    else {
+      add(0, 'Ordinateur', null, '🤖');
+      for (const c of data.contacts) add(c.slot, c.name, c.photo, '👤');
+    }
     $('content').append(list);
   };
 
@@ -289,7 +294,9 @@
       else if (back) draw();
       return;
     }
-    if (g.slot !== owner() || !owner() || isOver(g) || declined.has(g.id)) return;
+    // Un proche invite David ; David invite le proche désigné.
+    const forMe = g.toDavid ? !owner() : !!owner() && g.slot === owner();
+    if (!forMe || isOver(g) || declined.has(g.id)) return;
     // L'hôte a recommencé : on suit sans redemander.
     if (playing && seat === 1 && game.host === g.host) {
       game = g; seen = Date.now(); armed = null; keep(); draw(); return;

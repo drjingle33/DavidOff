@@ -139,3 +139,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.22.0
 - Appareil d’un proche : seul David apparaît sur l’accueil et dans les boutons d’appel.
 - Photo de David (Réglages > Mes proches).
+
+## V1.23.0
+- Yams : sur l’appareil d’un proche, partie à distance avec David uniquement.
