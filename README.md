@@ -176,3 +176,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.34.0
 - Correction : sur les tablettes au navigateur ancien (sans l’unité CSS dvh), la liste Musique / Vidéos défile de nouveau avec le doigt en paysage.
+
+## V1.35.0
+- Gain de place : sur les pages intérieures, Accueil, son et titre sont sur une seule ligne en haut (à la place de « DavidOff »).

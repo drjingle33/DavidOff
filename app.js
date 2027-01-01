@@ -273,6 +273,9 @@ function show(id) {
   stopPreview(); // coupe la musique écoutée sur la page d'un proche
   $('home').hidden = id !== 'home';
   $('page').hidden = id === 'home';
+  $('back').hidden = id === 'home';
+  $('pageTitle').textContent = '';
+  document.body.classList.toggle('subpage', id !== 'home');
   $('content').replaceChildren(); // arrête aussi la vidéo ou la musique en cours
   document.body.classList.remove('playing', 'contact-view');
   window.scrollTo(0, 0);
@@ -567,7 +570,7 @@ function settings() {
   stopCamera();
   // Les blocs restent ouverts quand les réglages sont réaffichés (connexion, récupération…).
   const opened = [...$('content').querySelectorAll('details')].map(d => d.open);
-  show('settings');
+  show('settings'); title('Réglages accompagnant');
   $('content').append($('settingsTemplate').content.cloneNode(true));
   $('content').querySelectorAll('details').forEach((d, i) => { d.open = !!opened[i]; });
   const cfg = config();
@@ -866,7 +869,7 @@ function showMedia(kind, heading) {
 }
 
 // --- Activités ---
-function title(t) { $('content').append(el('h2', t)); }
+function title(t) { $('pageTitle').textContent = t; } // titre affiché dans le bandeau du haut
 function stopCamera() { camera?.getTracks().forEach(t => t.stop()); camera = null; }
 // Valide le champ en cours de saisie avant de quitter la page ou l'application.
 const commitField = () => { if (document.activeElement?.matches('#content input')) document.activeElement.blur(); };
