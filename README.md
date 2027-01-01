@@ -170,3 +170,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 ## V1.32.0
 - Les musiques d’appel des proches sont synchronisées entre appareils.
 - Exécuter une fois supabase/mise-a-jour-1.32.sql dans Supabase (SQL Editor).
+
+## V1.33.0
+- Musique et Vidéos : liste dans une fenêtre à gauche, avec boutons ▲ ▼.

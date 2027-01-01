@@ -852,7 +852,13 @@ function showMedia(kind, heading) {
     const page = el('div'); page.className = 'media';
     player.className = 'media-player'; grid.classList.add('media-list');
     player.append(el('p', 'Touche une image à gauche.'));
-    page.append(player, grid);
+    // Fenêtre de la liste, avec deux gros boutons pour la faire défiler.
+    const pane = el('div'); pane.className = 'media-window';
+    const scroll = way => grid.scrollBy({ top: way * grid.clientHeight * .8, behavior: 'smooth' });
+    const up = button('▲', () => scroll(-1)), down = button('▼', () => scroll(1));
+    up.setAttribute('aria-label', 'Monter dans la liste'); down.setAttribute('aria-label', 'Descendre dans la liste');
+    pane.append(up, grid, down);
+    page.append(player, pane);
     $('content').append(page);
     document.body.classList.add('playing');
   }
