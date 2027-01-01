@@ -157,3 +157,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.28.0
 - Tablette en paysage : proches à gauche (1/3), tuiles à droite (2/3).
+
+## V1.29.0
+- Page d’un proche : bouton pour écouter sa musique de reconnaissance.

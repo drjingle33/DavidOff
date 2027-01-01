@@ -270,6 +270,7 @@ function render() {
   });
 }
 function show(id) {
+  stopPreview(); // coupe la musique écoutée sur la page d'un proche
   $('home').hidden = id !== 'home';
   $('page').hidden = id === 'home';
   $('content').replaceChildren(); // arrête aussi la vidéo ou la musique en cours

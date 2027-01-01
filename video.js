@@ -50,6 +50,7 @@
 
   window.startCall = async (slot, name, fromTablet = false) => {
     if (call) return;
+    stopPreview();
     const owner = Number(deviceOwner());
     if (owner) { slot = owner; name = 'David'; fromTablet = false; }
     if (!channel) { $('signalStatus').textContent = 'Appel impossible : non connecté au compte.'; return; }
@@ -92,6 +93,7 @@
         const who = data.contacts.find(x => x.slot === m.slot);
         const shown = Number(owner) ? davidPhoto() : who?.photo;
         if (shown) photo.src = shown; else photo.removeAttribute('src');
+        stopPreview();
         ringStart(m.slot);
         open(Number(owner) ? 'David vous appelle' : m.fromTablet ? `Appel de la tablette pour ${who?.name || 'un proche'}` : `${who?.name || 'Un proche'} vous appelle`, true);
       }

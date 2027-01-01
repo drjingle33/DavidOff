@@ -279,7 +279,7 @@
       show('games'); open(); send();
     }), button('Plus tard', () => { declined.add(g.id); dismiss(); }));
     document.body.append(box);
-    if (!inCall()) { window.ringStart?.(g.slot); ringing = setTimeout(hush, 12000); }
+    if (!inCall()) { stopPreview(); window.ringStart?.(g.slot); ringing = setTimeout(hush, 12000); }
   }
   setInterval(() => { if (invitation && Date.now() - invitation.at > 8000) dismiss(); }, 2000);
 
