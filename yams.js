@@ -189,12 +189,14 @@
         if (i !== game.turn || !mine || !game.rolls) return '';
         const value = points(game.dice);
         // Barrer une ligne (0 point) demande un second toucher.
-        const b = button(armed === key ? 'Barrer ?' : String(value), () => {
+        // Minimum : trois dés identiques en partie haute (bonus), sinon la combinaison réussie.
+        const reached = index < 6 ? value >= 3 * (index + 1) : value > 0;
+        const b = button(armed === key ? 'Barrer ?' : `${reached ? '✓' : '✗'} ${value}`, () => {
           if (!value && armed !== key) { armed = key; draw(); return; }
           score(key);
         });
-        b.className = value ? 'offer' : 'offer zero';
-        b.setAttribute('aria-label', `${label} : ${value} points`);
+        b.className = reached ? 'offer ok' : 'offer low';
+        b.setAttribute('aria-label', `${label} : ${value} points, minimum ${reached ? 'atteint' : 'non atteint'}`);
         return b;
       }), '');
       if (index === 5) line('Bonus (35 si 63)',
