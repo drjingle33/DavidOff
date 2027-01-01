@@ -832,7 +832,7 @@ function showMedia(kind, heading) {
     const b = button('', () => {
       const frame = el('iframe');
       const query = 'autoplay=1&rel=0&playsinline=1&enablejsapi=1';
-      frame.src = 'https://www.youtube-nocookie.com/embed/' +
+      frame.src = 'https://www.youtube.com/embed/' +
         (m.video ? `${encodeURIComponent(m.video)}?${query}` : `videoseries?list=${encodeURIComponent(m.list)}&${query}`);
       frame.title = m.title;
       frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';

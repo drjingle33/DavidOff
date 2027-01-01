@@ -19,7 +19,7 @@
     return box;
   }
   const youtube = frame => frame.contentWindow?.postMessage(
-    JSON.stringify({ event: 'command', func: 'setVolume', args: [volume] }), 'https://www.youtube-nocookie.com');
+    JSON.stringify({ event: 'command', func: 'setVolume', args: [volume] }), 'https://www.youtube.com');
   function apply() {
     if (!canVolume) return;
     document.querySelectorAll('audio,video').forEach(m => { m.volume = volume / 100; });
