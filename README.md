@@ -142,3 +142,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.23.0
 - Yams : sur l’appareil d’un proche, partie à distance avec David uniquement.
+
+## V1.24.0
+- Réglages > Mes proches : la photo choisie apparaît sur chaque fiche.

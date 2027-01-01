@@ -91,3 +91,4 @@ body[data-size=small] #contacts .missed{font-size:36px;padding:6px}
 .strip img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}
 .arrows{display:flex;gap:12px}
 #davidPreview{width:160px;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}#davidPreview[hidden]{display:none}
+.preview img,.preview span{width:140px;aspect-ratio:1;object-fit:cover;border-radius:12px;display:grid;place-items:center;font-size:64px;background:#eef3f8}

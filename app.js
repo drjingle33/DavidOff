@@ -677,8 +677,16 @@ function settings() {
     const shownBirthday = data.birthdays[c.slot] || '';
     const [birthdayLabel, birthday] = field('Anniversaire', 'date', shownBirthday);
     const [fileLabel, file] = field('Nouvelle photo', 'file');
+    // Photo actuellement choisie.
+    const preview = el('div'); preview.className = 'preview';
+    const showPhoto = photo => {
+      const img = el(photo ? 'img' : 'span', photo ? '' : '👤');
+      if (photo) { img.src = photo; img.alt = 'Photo choisie'; }
+      preview.replaceChildren(img);
+    };
+    showPhoto(c.photo);
     name.maxLength = 60; phone.maxLength = 40; file.accept = 'image/*';
-    const entry = { slot: c.slot, isNew, name, phone, file, heading, shownName: c.name, shownPhone: c.phone, birthday, shownBirthday };
+    const entry = { slot: c.slot, isNew, name, phone, file, heading, shownName: c.name, shownPhone: c.phone, birthday, shownBirthday, showPhoto };
     const remove = button('🗑️ Supprimer', async () => {
       if (!entry.isNew) {
         if (data.contacts.length < 2) { report('Gardez au moins un contact.'); return; }
@@ -694,7 +702,7 @@ function settings() {
     });
     inputs.push(entry);
     for (const input of [name, phone, birthday, file]) input.onchange = autoSave;
-    article.append(heading, nameLabel, phoneLabel, birthdayLabel, fileLabel, remove);
+    article.append(heading, preview, nameLabel, phoneLabel, birthdayLabel, fileLabel, remove);
     $('editContacts').append(article);
     return entry;
   }
@@ -734,7 +742,7 @@ function settings() {
         // Seuls les champs modifiés ici remplacent les valeurs reçues du cloud.
         if (name !== i.shownName) c.name = name;
         if (phone !== i.shownPhone) c.phone = phone;
-        if (photo) { c.photo = photo; c.newPhoto = true; i.file.value = ''; }
+        if (photo) { c.photo = photo; c.newPhoto = true; i.file.value = ''; i.showPhoto(photo); }
         if (birthday !== i.shownBirthday) {
           if (birthday) data.birthdays[i.slot] = birthday; else delete data.birthdays[i.slot];
           touch('birthdays');
