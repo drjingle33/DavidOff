@@ -10,7 +10,7 @@ const GAMES = [
 ];
 
 $('games').onclick = () => {
-  show('games'); title('Choisis un jeu');
+  show('games'); title('Choisis un jeu'); $('backGames').hidden = true;
   const menu = el('div'); menu.className = 'tiles';
   for (const g of GAMES) {
     const b = button('', () => { show('games'); g.start(); });
@@ -205,3 +205,6 @@ function fruitsGame() {
   $('content').append(wrap);
   document.body.classList.add('playing');
 }
+
+// Depuis un jeu : revenir au choix des jeux.
+$('backGames').onclick = () => $('games').onclick();

@@ -182,3 +182,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.36.0
 - YouTube : le lecteur utilise youtube.com, pour profiter de la connexion YouTube de la tablette (message « vous n’êtes pas un robot »).
+
+## V1.37.0
+- Dans un jeu : nouveau bouton « 🎮 Jeux » à côté d’Accueil pour revenir au choix des jeux.

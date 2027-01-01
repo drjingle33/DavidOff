@@ -274,6 +274,7 @@ function show(id) {
   $('home').hidden = id !== 'home';
   $('page').hidden = id === 'home';
   $('back').hidden = id === 'home';
+  $('backGames').hidden = id !== 'games'; // le menu des jeux le masque
   $('pageTitle').textContent = '';
   document.body.classList.toggle('subpage', id !== 'home');
   $('content').replaceChildren(); // arrête aussi la vidéo ou la musique en cours

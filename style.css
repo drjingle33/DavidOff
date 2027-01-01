@@ -127,8 +127,8 @@ body[data-size=small] #home #contacts{grid-template-columns:repeat(3,minmax(0,1f
 body.subpage header{justify-content:flex-start;gap:12px;padding-top:8px;padding-bottom:8px;padding-right:80px}
 body.subpage.contact-view header{display:flex;background:none;padding:0}
 body.subpage header h1,body.subpage header p,#pageTitle:empty{display:none}
-#back{flex:none}#pageTitle{margin:0}
-@media(max-width:650px){body.subpage header{padding-top:28px;padding-right:8px}}
+#back,#backGames{flex:none}#pageTitle{margin:0}
+@media(max-width:650px){body.subpage header{padding-top:28px;padding-right:8px;flex-wrap:wrap}body.subpage header>div{flex:1 0 100%}}
 .media{display:grid;gap:16px}.media-player p{display:none}.media-window>button{display:none}
 @media(orientation:landscape) and (min-width:700px){
 .media{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
