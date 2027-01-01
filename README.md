@@ -116,3 +116,6 @@ Les paramètres sont synchronisés au lancement et à la demande ; ce n'est pas 
 
 ## V1.16.1 — Yams en vert et rouge
 - Cases proposées : vert ✓ si le minimum est atteint (trois dés identiques de 1 à 6, combinaison réussie ailleurs), rouge ✗ sinon. La Chance est toujours verte.
+
+## V1.17.0 — jeu des paires
+- Boutons ➖ et ➕ dans le jeu : de 2 à 6 colonnes (4 à 12 cartes). Le choix est gardé sur l'appareil. Changer la taille recommence la partie.

@@ -34,14 +34,31 @@ function pairsGame() {
   const message = el('p'); message.setAttribute('role', 'status');
   const replay = button('🔄 Rejouer', startRound);
   replay.hidden = true;
-  area.append(grid, message, replay);
+  // Nombre de colonnes choisi par le joueur (2 rangées), gardé sur l'appareil.
+  const MIN = 2, MAX = 6, ANIMALS = ['🐱', '🐶', '🌳', '🐰', '🦊', '🐸'];
+  let cols = 3;
+  try { cols = Math.min(MAX, Math.max(MIN, Number(localStorage.getItem('davidoff-pairs-cols')) || 3)); } catch {}
+  const choice = el('div'), count = el('span'); choice.className = 'pairs-size';
+  const change = step => {
+    cols = Math.min(MAX, Math.max(MIN, cols + step));
+    try { localStorage.setItem('davidoff-pairs-cols', cols); } catch {}
+    startRound();
+  };
+  const less = button('➖', () => change(-1)), more = button('➕', () => change(1));
+  less.setAttribute('aria-label', 'Moins de colonnes');
+  more.setAttribute('aria-label', 'Plus de colonnes');
+  choice.append(less, count, more);
+  area.append(choice, grid, message, replay);
   $('content').append(area);
 
   function startRound() {
     grid.replaceChildren();
     message.textContent = '';
     replay.hidden = true;
-    const values = ['🐱', '🐱', '🐶', '🐶', '🌳', '🌳']
+    count.textContent = cols + ' colonnes';
+    less.disabled = cols === MIN; more.disabled = cols === MAX;
+    grid.style.setProperty('--cols', cols);
+    const values = ANIMALS.slice(0, cols).flatMap(a => [a, a])
       .sort(() => Math.random() - .5);
     let open = [], matched = 0, finished = false;
     values.forEach(v => {
@@ -60,7 +77,7 @@ function pairsGame() {
           const previous = open;
           open = [];
           setTimeout(() => {
-            if (!grid.isConnected || finished) return;
+            if (!previous[0][0].isConnected || finished) return;
             previous.forEach(([x]) => { x.textContent = '❓'; x.disabled = false; });
           }, 900);
         }
